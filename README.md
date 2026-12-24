@@ -28,7 +28,9 @@ paseo plugin add x6ncraft/dogear
 
 Open **Dogear** from the launcher row at the top of the sidebar, via **Settings → Sidebar → Sidebar view**, or from the Command Center (`Cmd+K` / `Ctrl+K` → **Toggle Dogear sidebar**). Click the double up chevron at the top right to return to Paseo’s native sidebar at any time.
 
-To share **Later**, **Done**, and manual ordering across desktop and phone, install Dogear on one shared host and connect your devices to that host.
+**Install Dogear on one always-on host** (your main desktop or a server), then connect your computers and phones to it and trust the plugin on each device. Each sidebar automatically gathers chats from all online hosts connected to that device. All devices share **Later**, **Done** and manual ordering.
+
+Avoid duplicate installations because their records don’t sync. If the installation host goes offline, the Dogear sidebar is temporarily unavailable.
 
 ## How a chat moves through Dogear
 
@@ -59,7 +61,7 @@ Open **Display** at the top right to tailor the view per device. On desktop, the
   - **Recent activity** sorts by the latest activity timestamp. Both automatic modes sort **Later** by the earliest return time.
   - **Manual** On desktop, drag any workspace heading, project heading, or chat row directly, or focus a row and press `Alt+↑` / `Alt+↓`. Your first move freezes the visible order and switches to **Manual** automatically, storing workspace and project group ranks separately. On mobile, select **Manual** and tap `…` on a chat for **Move to top**, **Move up**, or **Move down**.
 - **Host & subagents** Narrow to a single machine under **Host**, or toggle **Show subagents** to include child chats whose parent is still active in the same workspace (cross-workspace, cross-host, and orphaned child chats appear by default).
-- **Hover inspection & Undo** Pause over a workspace heading for the project, host, branch and directory. Hover over a chat for its full title, model, host, directory and pending request title. Each sidebar decision shows an 8-second **Undo** bar. Chats on the installation host also get a status pill directly above the composer.
+- **Hover inspection & Undo** Pause over a workspace heading for the project, host, branch and directory. Hover over a chat for its full title, model, host, directory and pending request title. Each sidebar decision shows an 8-second **Undo** bar. The Dogear pill above the composer appears only in chats on the installation host. Use the sidebar to manage chats on other hosts.
 
 ![Hover hints, dark theme, and the Undo confirmation bar](assets/actions.png)
 

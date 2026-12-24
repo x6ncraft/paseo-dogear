@@ -37,6 +37,8 @@ interface GroupProps {
   rows: readonly AgentRef[];
   workspace: WorkspaceRef;
   groupIndex: number;
+  open: boolean;
+  toggle: () => void;
 }
 
 function InsertionLine({ edge, color }: { edge: "top" | "bottom" | null; color: string }) {
@@ -58,11 +60,10 @@ function InsertionLine({ edge, color }: { edge: "top" | "bottom" | null; color: 
   );
 }
 
-export function Section({ ctx, rows, workspace, groupIndex }: GroupProps) {
+export function Section({ ctx, rows, workspace, groupIndex, open, toggle }: GroupProps) {
   const { ui, b, grouped } = ctx,
     { c } = ui;
   const w = useWorkspace(workspace);
-  const [open, setOpen] = useState(true);
   const [hover, setHover] = useState(false);
   const source = useRef<DragSource>(null);
   const drag = useDrag(
@@ -119,7 +120,7 @@ export function Section({ ctx, rows, workspace, groupIndex }: GroupProps) {
           onPressIn={tip.hide}
           onPress={() => {
             tip.hide();
-            setOpen(!open);
+            toggle();
           }}
           style={({ pressed }) => ({
             flexDirection: "row",

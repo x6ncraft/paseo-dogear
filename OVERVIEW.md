@@ -4,7 +4,7 @@ You open an agent reply and get interrupted. When you come back, the unread dot 
 
 Choose **Dogear** at the top of the sidebar, under **Settings → Sidebar → Sidebar view**, or in the Command Center. Use the double up chevron at the top right to return to the default sidebar. Your first inbox includes older top-level chats that you’ve already read.
 
-On desktop, hover over a chat to reveal its actions. Pause over the title to see the model, host, directory and the title of any pending request. Hover over a workspace heading for its project, host, branch and directory. On a phone, tap the ellipsis beside the chat. For chats on the installation host, you can also use the Dogear pill above the composer.
+On desktop, hover over a chat to reveal its actions. Pause over the title to see the model, host, directory and the title of any pending request. Hover over a workspace heading for its project, host, branch and directory. On a phone, tap the ellipsis beside the chat. The Dogear pill above the composer appears only in chats on the installation host. Use the sidebar to manage chats on other hosts.
 
 - **Fold for later** moves a chat to **Later** until your chosen time. It returns to **Inbox** while the sidebar is open or when you next open it. Chats awaiting an answer or plan confirmation (**Needs input**) or a permission grant (**Approval**) stay highlighted in **Inbox** and cannot be folded or marked done until resolved, even if they were snoozed or belong to a hidden subagent.
 - **Mark done** completes the current turn and preserves Paseo’s read state. Ask a follow-up and the chat moves to **Active** with a live elapsed timer while the agent works, then back to **Inbox** when it answers.
@@ -21,7 +21,11 @@ Open **Display** at the top right. On desktop, adjust several settings, then cli
 
 ## Devices and data
 
-Use Paseo 0.22.4 or later on the client and daemon. Dogear runs on desktop, web, iOS and Android with no external accounts, API tokens or extra tools. Devices connected to the same trusted Dogear installation share decisions and manual order. Separate installations maintain separate records. Offline hosts can leave chats missing or out of date.
+Use Paseo 0.22.4 or later on the client and daemon. Dogear runs on desktop, web, iOS and Android with no external accounts, API tokens or extra tools.
+
+**Install Dogear on one always-on host** (your main desktop or a server), then connect your computers and phones to it and trust the plugin on each device. Each sidebar automatically gathers chats from all online hosts connected to that device. All devices share **Later**, **Done** and manual ordering.
+
+Avoid duplicate installations because their records don’t sync. If the installation host goes offline, the Dogear sidebar is temporarily unavailable. Chats from other offline hosts may be missing or out of date.
 
 Return times use your device’s local clock. Automated runs with no new question keep the previous decision unless they need your response or produce a new error.
 

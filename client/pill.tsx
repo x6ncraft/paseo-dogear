@@ -14,7 +14,7 @@ export function ReviewPill({ agentId, openPopover }: PluginComposerPillItemProps
   const a = useAgent(agentId);
   const b = useBoard();
   const { includes } = useVisibility(b);
-  if (!a || !includes(a) || b.unavailable) return null;
+  if (!a || !includes(a) || b.missing || b.loading) return null;
   const lane = b.lane(a);
   if (lane === "running" || b.input(a)) return null;
   return (

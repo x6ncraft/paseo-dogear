@@ -10,7 +10,7 @@ import {
 import { useToast } from "@getpaseo/plugin/client/ui";
 import type { PluginAgentSnapshot } from "@getpaseo/plugin";
 import { useQueries, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { board, display, type Display } from "../shared/board";
 import {
   agentKey,
@@ -38,6 +38,7 @@ import {
   reorder,
 } from "../shared/order";
 import { activeSince, childStarts } from "../shared/activity";
+import { requestKey, verified, watchRequests } from "./refresh";
 import { useWords } from "./i18n";
 
 export type Agent = PluginAgentSnapshot;
@@ -120,47 +121,85 @@ function useLiveWork() {
   };
 }
 
-// Requests may arrive or clear with no change to the visible agent snapshot.
-// Re-read the host on either event: resolving one request can leave others open.
-function usePermissionEvents(hosts: ReturnType<typeof useHosts>) {
+function subscribe(host: string, notify: () => void) {
+  const sub = getPaseoClient(host).observeEvents([
+    "agent_permission_request",
+    "agent_permission_resolved",
+  ]);
+  sub.subscribe({ snapshot: () => {}, update: notify });
+  return () => {
+    void sub.release().catch(() => {
+      /* host disconnected */
+    });
+  };
+}
+
+function usePermissionEvents(versions: Map<string, string>) {
   const cache = useQueryClient();
-  useEffect(() => {
-    const subscriptions = hosts
-      .filter((h) => h.status === "online")
-      .map(({ serverId }) => {
-        const sub = getPaseoClient(serverId).observeEvents([
-          "agent_permission_request",
-          "agent_permission_resolved",
-        ]);
-        sub.subscribe({
-          snapshot: () => {},
-          update: () => {
-            void cache.resetQueries({ queryKey: ["dogear", "requests", serverId] });
-          },
-        });
-        return sub;
-      });
+  const attached = useMemo(() => new Map<string, ReturnType<typeof watchRequests>>(), [cache]);
+  useLayoutEffect(() => {
     return () => {
-      for (const sub of subscriptions)
-        void sub.release().catch(() => {
-          /* host disconnected */
-        });
+      for (const watch of attached.values()) watch.release();
+      attached.clear();
     };
-  }, [hosts, cache]);
+  }, [attached]);
+  useLayoutEffect(() => {
+    for (const [id, watch] of attached) {
+      if (versions.has(id)) continue;
+      attached.delete(id);
+      watch.release();
+    }
+    for (const [id, signature] of versions) {
+      const watch = attached.get(id);
+      if (watch) {
+        watch.update(signature);
+        continue;
+      }
+      try {
+        attached.set(
+          id,
+          watchRequests(cache, id, signature, (notify) => subscribe(id, notify)),
+        );
+      } catch {
+        // The host disconnected between useHosts and getPaseoClient. Retry next render.
+        void cache.invalidateQueries({
+          queryKey: requestKey(id),
+          exact: true,
+          refetchType: "none",
+        });
+      }
+    }
+  }, [attached, cache, versions]);
+}
+
+// Paseo omits values during a settings reload or error. Keep the last values
+// for display only. Saves always require ready settings and a current revision.
+function useLastReady<T>(value: T | undefined) {
+  const last = useRef<T>(undefined);
+  useLayoutEffect(() => {
+    if (value !== undefined) last.current = value;
+  }, [value]);
+  return value ?? last.current;
 }
 
 const empty: Items = {};
 export type Move = "done" | "inbox" | number;
-type Undo = { changes: Change[]; writes: Change[]; move: Move; expires: number };
+type Undo = {
+  refs: readonly AgentRef[];
+  changes: Change[];
+  writes: Change[];
+  move: Move;
+  expires: number;
+};
 export function useBoard() {
   const t = useWords();
   const settings = useSettings(board);
   const live = useLiveWork();
   const toast = useToast();
   const hosts = useHosts();
-  usePermissionEvents(hosts);
-  const online = hosts.filter((h) => h.status === "online");
-  const items = settings.status === "ready" ? settings.values.items : empty;
+  const cache = useQueryClient();
+  const saved = useLastReady(settings.status === "ready" ? settings.values : undefined);
+  const items = saved?.items ?? empty;
   const [now, setNow] = useState(Date.now);
   const [undo, setUndo] = useState<Undo | null>(null);
   useEffect(() => {
@@ -179,53 +218,46 @@ export function useBoard() {
     orderBy: ["updatedAt", "desc"],
     groupBy: (a) => ({ key: a.hostId, title: a.updatedAt }),
   });
+  const signatures = new Map<string, string>();
   const snapshots = useQueries({
-    queries: online.map((h) => {
-      const v = versions.find((g) => g.key === h.serverId);
-      const running = live.activeByHost.get(h.serverId);
+    queries: hosts.map(({ serverId: id, status }) => {
+      const v = versions.find((g) => g.key === id);
+      const running = live.activeByHost.get(id)?.sort();
       const permissions = live.permissions
-        .find((g) => g.key === h.serverId)
-        ?.items.map((r) => r.id);
+        .find((g) => g.key === id)
+        ?.items.map((r) => r.id)
+        .sort();
+      if (status === "online")
+        signatures.set(id, JSON.stringify([v?.title, v?.items.length, running, permissions]));
       return {
-        queryKey: [
-          "dogear",
-          "requests",
-          h.serverId,
-          v?.title,
-          v?.items.length,
-          running,
-          permissions,
-        ],
-        queryFn: ({ signal }: { signal: AbortSignal }) => readStamps(h.serverId, signal),
+        queryKey: requestKey(id),
+        queryFn: ({ signal }: { signal: AbortSignal }) => readStamps(id, signal),
+        enabled: status === "online",
         retry: 1,
         staleTime: 20000,
-        // An old attention signature can recur as soon as a request is answered.
-        gcTime: 0,
+        gcTime: 5 * 60_000,
         refetchInterval: running || permissions ? 15000 : 120000,
       };
     }),
   });
-  // Directory timestamps can change even on read. Keep the last verified data on-screen
-  // while the next snapshot is in flight, but never write a decision against that fallback.
-  const recent = useRef(new Map<string, Awaited<ReturnType<typeof readStamps>>>());
-  useEffect(() => {
-    online.forEach((h, i) => {
-      const q = snapshots[i];
-      if (q.isError) recent.current.delete(h.serverId);
-      else if (q.data) recent.current.set(h.serverId, q.data);
-    });
-  }, [online, snapshots]);
-  function stamp(ref: AgentRef, forDisplay = false) {
-    const q = snapshots[online.findIndex((h) => h.serverId === ref.hostId)];
-    if (!q || q.isError) return;
-    const data = q.data ?? (forDisplay && q.isPending ? recent.current.get(ref.hostId) : undefined);
-    return data?.[ref.id];
+  usePermissionEvents(signatures);
+  // An unsuccessful background fetch still has the last complete data. Keep
+  // observing offline hosts too, so a reconnect never starts with an empty cache.
+  const byHost = new Map(hosts.map((h, i) => [h.serverId, snapshots[i]]));
+  function stamp(ref: AgentRef) {
+    return byHost.get(ref.hostId)?.data?.[ref.id];
+  }
+  // Partial startup: wait for each host once. If the first read failed and
+  // unverified rows are already visible, keep them visible during its retry.
+  function pendingHost(ref: AgentRef) {
+    const q = byHost.get(ref.hostId);
+    return signatures.has(ref.hostId) && !!q?.isPending && !q.isFetched;
   }
   function input(a: Agent) {
-    return inputOf(a, stamp(a.ref, true)?.input);
+    return inputOf(a, stamp(a.ref)?.input);
   }
   function lane(a: Agent): Lane {
-    const snapshot = stamp(a.ref, true);
+    const snapshot = stamp(a.ref);
     return stateOf(
       a,
       items[agentKey(a.ref)],
@@ -245,11 +277,11 @@ export function useBoard() {
   }, [activeRefs]);
   let children: Map<string, number> | undefined;
   function since(a: Agent) {
-    const snapshot = stamp(a.ref, true);
+    const snapshot = stamp(a.ref);
     const waiting = a.status === "idle" && (live.waiting.has(a.ref.key) || !!snapshot?.waiting);
     if (waiting && !snapshot?.startedAt && !snapshot?.prompt) {
       children ??= childStarts(
-        live.running.map((r) => ({ key: r.key, startedAt: stamp(r, true)?.startedAt })),
+        live.running.map((r) => ({ key: r.key, startedAt: stamp(r)?.startedAt })),
         live.parentOf,
         live.workspaceOf,
       );
@@ -265,17 +297,23 @@ export function useBoard() {
   function deadline(ref: AgentRef) {
     return items[agentKey(ref)]?.until ?? 0;
   }
-  const loading =
-    settings.status === "loading" ||
-    snapshots.some((s, i) => s.isPending && !recent.current.has(online[i].serverId));
-  const failed = snapshots.some((s) => s.isError);
   const unavailable = settings.status === "invalid" || settings.status === "error";
+  const online = snapshots.filter((_, i) => hosts[i].status === "online");
+  const failed = online.some((s) => s.isError);
+  const shown = useRef(false);
+  const loading =
+    !shown.current &&
+    !unavailable &&
+    (!saved || (online.length > 0 && online.every((s) => s.isPending && !s.isFetched)));
+  useLayoutEffect(() => {
+    if (!loading && saved) shown.current = true;
+  }, [loading, saved]);
   const retry = () => {
-    void settings.reload();
-    for (const q of snapshots) void q.refetch();
+    if (unavailable) void settings.reload();
+    for (const q of online) if (q.isError) void q.refetch();
   };
-  const order = settings.status === "ready" ? settings.values.order : [];
-  const groupOrder = settings.status === "ready" ? settings.values.groupOrder : [];
+  const order = saved?.order ?? [];
+  const groupOrder = saved?.groupOrder ?? [];
   async function saveOrder(next: readonly string[], groups: readonly string[]) {
     if (settings.status !== "ready" || settings.saving) return false;
     const ok = await settings.save(
@@ -289,9 +327,9 @@ export function useBoard() {
     return ok;
   }
   function entered(a: Agent) {
-    return queuedAt(a.createdAt, stamp(a.ref, true)?.prompt, items[agentKey(a.ref)], now);
+    return queuedAt(a.createdAt, stamp(a.ref)?.prompt, items[agentKey(a.ref)], now);
   }
-  async function commit(changes: Change[], move: Move | null): Promise<boolean> {
+  async function commit(changes: Change[], action?: { refs: readonly AgentRef[]; move: Move }) {
     if (settings.status !== "ready" || settings.saving || !changes.length) return false;
     const ok = await settings.save(
       { ...settings.values, items: apply(items, changes) },
@@ -304,35 +342,47 @@ export function useBoard() {
     }
     setNow(Date.now());
     setUndo(
-      move === null
-        ? null
-        : { changes: reverse(items, changes), writes: changes, move, expires: Date.now() + 8000 },
+      action
+        ? {
+            ...action,
+            changes: reverse(items, changes),
+            writes: changes,
+            expires: Date.now() + 8000,
+          }
+        : null,
     );
     return true;
+  }
+  function writable(ref: AgentRef) {
+    const { hostId } = ref;
+    const result = verified<Record<string, Stamp>>(cache, hostId, signatures.has(hostId));
+    const current = result.data?.[ref.id];
+    if (
+      !current ||
+      current.prompt !== stamp(ref)?.prompt ||
+      current.blocked ||
+      live.active.has(ref.key) ||
+      live.waiting.has(ref.key) ||
+      live.permissions.some((g) => g.items.some((r) => r.key === ref.key))
+    ) {
+      if (result.reason === "wait") toast.show(t("wait"));
+      else {
+        toast.error(t("check"));
+        void cache.invalidateQueries({ queryKey: requestKey(hostId), exact: true });
+      }
+      return;
+    }
+    return current;
   }
   async function move(refs: readonly AgentRef[], target: Move) {
     const changes: Change[] = [];
     for (const ref of refs) {
       const key = agentKey(ref);
+      const current = writable(ref);
+      if (!current) return false;
       if (target === "inbox") {
         changes.push({ key });
         continue;
-      }
-      const current = stamp(ref);
-      if (
-        !current ||
-        current.blocked ||
-        live.active.has(ref.key) ||
-        live.waiting.has(ref.key) ||
-        live.permissions.some((g) => g.items.some((r) => r.key === ref.key))
-      ) {
-        if (snapshots[online.findIndex((h) => h.serverId === ref.hostId)]?.isPending)
-          toast.show(t("wait"));
-        else {
-          toast.error(t("check"));
-          retry();
-        }
-        return false;
       }
       changes.push({
         key,
@@ -343,12 +393,13 @@ export function useBoard() {
         },
       });
     }
-    return commit(changes, target);
+    return commit(changes, { refs, move: target });
   }
   return {
     t,
     hosts,
     workspaceOf: live.workspaceOf,
+    pendingHost,
     order,
     groupOrder,
     saveOrder,
@@ -357,15 +408,16 @@ export function useBoard() {
     lane,
     since,
     input,
-    inputTitle: (ref: AgentRef) => stamp(ref, true)?.inputTitle,
+    inputTitle: (ref: AgentRef) => stamp(ref)?.inputTitle,
     deadline,
     move,
     undo,
     loading,
     unavailable,
+    missing: unavailable && !saved,
     failed,
     retry,
-    saving: settings.saving,
+    saving: settings.status !== "ready" || settings.saving,
     restore: () => {
       if (!undo) return;
       if (!canUndo(items, undo.writes)) {
@@ -373,7 +425,7 @@ export function useBoard() {
         toast.error(t("stale"));
         return;
       }
-      return commit(undo.changes, null);
+      if (undo.refs.every(writable)) return commit(undo.changes);
     },
     hostName: (id: string) => hosts.find((h) => h.serverId === id)?.label ?? id,
   };
@@ -381,9 +433,10 @@ export function useBoard() {
 export type Board = ReturnType<typeof useBoard>;
 
 const defaults = display.schema.parse({});
-export function useVisibility({ workspaceOf, input }: Board) {
+export function useVisibility({ workspaceOf, input, pendingHost }: Board) {
   const settings = useSettings(display);
-  const options = settings.status === "ready" ? settings.values : defaults;
+  const options =
+    useLastReady(settings.status === "ready" ? settings.values : undefined) ?? defaults;
   const toast = useToast(),
     t = useWords();
   async function change(patch: Partial<Display>) {
@@ -398,7 +451,8 @@ export function useVisibility({ workspaceOf, input }: Board) {
     options,
     change,
     ready: settings.status === "ready" && !settings.saving,
-    includes: (a: Agent) => visible(a, workspaceOf, options.helpers, input(a)),
+    includes: (a: Agent) =>
+      !pendingHost(a.ref) && visible(a, workspaceOf, options.helpers, input(a)),
   };
 }
 

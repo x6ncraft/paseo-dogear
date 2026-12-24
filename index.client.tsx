@@ -17,6 +17,7 @@ export default function register(client: PluginClientContext) {
   const zh = client.i18n.locale.toLowerCase().startsWith("zh");
   const title = zh ? "Dogear · 折角" : "Dogear";
   const controller = client.sidebarView;
+  const exit = () => void controller.selectDefault();
   const toggle = () => controller.toggle(id);
   const subscribe = (fn: () => void) => controller.subscribe(fn);
   const isOpen = () => controller.isActive(id);
@@ -37,7 +38,7 @@ export default function register(client: PluginClientContext) {
         <Text
           style={{ fontWeight: "600", color: c.foreground, fontSize: theme.fontSize?.sm ?? 12 }}
         >
-          {b.unavailable ? "!" : b.loading ? "…" : pending}
+          {b.missing ? "!" : b.loading ? "…" : pending}
         </Text>
       </View>
     );
@@ -73,7 +74,7 @@ export default function register(client: PluginClientContext) {
     );
   }
   function Sidebar(props: PluginSidebarViewProps) {
-    return <Queue {...props} header={header} exit={() => void controller.selectDefault()} />;
+    return <Queue {...props} header={header} exit={exit} />;
   }
   const remove = [
     client.addSidebarView({

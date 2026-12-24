@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { ActivityIndicator, Pressable, Text, View } from "react-native";
 import type { PluginSidebarViewProps } from "@getpaseo/plugin/client";
 import { Icon, ScrollView } from "@getpaseo/plugin/client/ui";
@@ -92,7 +92,8 @@ export function Queue({
   exit,
   header,
 }: PluginSidebarViewProps & { header: HeaderSlot; exit: () => void }) {
-  const ui = palette(theme, layout.compact || layout.platform !== "web");
+  const compact = layout.compact || layout.platform !== "web";
+  const ui = useMemo(() => palette(theme, compact), [theme, compact]);
   const { c } = ui;
   const b = useBoard(),
     { t } = b;
@@ -100,8 +101,16 @@ export function Queue({
   const view = useListing(b, lane);
   const { options, grouped, groups, keys, arrange } = view;
   const { host, helpers } = options;
-  const [width, resize] = useState(320);
-  const tabSize = Math.min(ui.normal.fontSize ?? 13, width < 242 ? 12 : width < 280 ? 13 : 14);
+  const [fontLimit, resize] = useState(14);
+  const tabSize = Math.min(ui.normal.fontSize ?? 13, fontLimit);
+  const [folded, setFolded] = useState(() => new Set<string>());
+  function toggleGroup(id: string) {
+    setFolded((current) => {
+      const next = new Set(current);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
+  }
   const groupSource = useRef<DragSource>(null);
   const ctx = {
     grouped: options.grouping !== "noGrouping",
@@ -137,33 +146,41 @@ export function Queue({
   const mount = useSyncExternalStore(header.subscribe, header.get);
   const controls = useRef<View>(null);
   // Desktop chrome uses a 26px button with its center 22px from the edge.
-  const headerUI = ui.compact ? ui : { ...ui, hit: 26 };
-  const actions = (
-    <Hints.Provider value={hints.controller}>
-      <View ref={controls} style={{ flexDirection: "row", gap: 2 }}>
-        <Action
-          ui={headerUI}
-          label={t("display")}
-          hint={{ title: t("displayHint") }}
-          icon="Settings2"
-          selected={display || !!host || helpers}
-          onPress={() => showDisplay(!display)}
-        />
-        <Action
-          ui={headerUI}
-          label={t("aside")}
-          hint={{ title: t("aside") }}
-          icon="ChevronsUp"
-          onPress={exit}
-        />
-      </View>
-    </Hints.Provider>
-  );
+  const { controller } = hints;
+  const selected = display || !!host || helpers;
+  const displayLabel = t("display"),
+    displayHint = t("displayHint"),
+    aside = t("aside");
+  const actions = useMemo(() => {
+    const headerUI = ui.compact ? ui : { ...ui, hit: 26 };
+    return (
+      <Hints.Provider value={controller}>
+        <View ref={controls} style={{ flexDirection: "row", gap: 2 }}>
+          <Action
+            ui={headerUI}
+            label={displayLabel}
+            hint={{ title: displayHint }}
+            icon="Settings2"
+            selected={selected}
+            onPress={() => showDisplay((open) => !open)}
+          />
+          <Action
+            ui={headerUI}
+            label={aside}
+            hint={{ title: aside }}
+            icon="ChevronsUp"
+            onPress={exit}
+          />
+        </View>
+      </Hints.Provider>
+    );
+  }, [ui, controller, displayLabel, displayHint, aside, selected, exit]);
   useLayoutEffect(() => {
-    if (!mount) return;
-    mount(actions);
-    return () => mount(null);
+    mount?.(actions);
   }, [mount, actions]);
+  useLayoutEffect(() => {
+    if (mount) return () => mount(null);
+  }, [mount]);
   return (
     <SidebarFrame hints={hints} ui={ui}>
       {!mount && (
@@ -194,7 +211,10 @@ export function Queue({
         </View>
       )}
       <View
-        onLayout={(e) => resize(e.nativeEvent.layout.width)}
+        onLayout={(e) => {
+          const { width } = e.nativeEvent.layout;
+          if (width > 0) resize(width < 242 ? 12 : width < 280 ? 13 : 14);
+        }}
         style={{
           flexDirection: "row",
           borderBottomWidth: 1,
@@ -210,7 +230,7 @@ export function Queue({
             fontSize={tabSize}
             count={grouped.find((g) => g.key === k)?.items.length ?? 0}
             showCount={k !== "done"}
-            loading={b.unavailable || b.loading}
+            loading={b.missing || b.loading}
             onPress={() => setLane(k)}
           />
         ))}
@@ -241,7 +261,7 @@ export function Queue({
           onPress={b.retry}
         />
       ) : null}
-      {b.unavailable ? null : b.loading ? (
+      {b.missing ? null : b.loading ? (
         <ActivityIndicator style={{ marginTop: 28 }} color={c.foregroundMuted} />
       ) : (
         <ScrollView
@@ -251,14 +271,19 @@ export function Queue({
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={{ paddingHorizontal: 8, paddingTop: 12, paddingBottom: 20 }}
         >
-          {groups.map(({ key, ...g }, groupIndex) => (
-            <Section
-              key={lane + ":" + options.grouping + ":" + key}
-              ctx={ctx}
-              groupIndex={groupIndex}
-              {...g}
-            />
-          ))}
+          {groups.map(({ key, ...g }, groupIndex) => {
+            const id = lane + ":" + options.grouping + ":" + key;
+            return (
+              <Section
+                key={id}
+                ctx={ctx}
+                open={!folded.has(id)}
+                toggle={() => toggleGroup(id)}
+                groupIndex={groupIndex}
+                {...g}
+              />
+            );
+          })}
           {groups.length === 0 ? (
             <View style={{ alignItems: "center", gap: 9, paddingTop: 40 }}>
               {cleanInbox && hasFinished && !hasOtherWork ? (
