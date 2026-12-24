@@ -9,7 +9,7 @@ A folded corner marks a page you’ve seen and mean to come back to. Opening a c
 
 Name the tool before asking someone to remember its name. Describe it as a multi-host agent inbox for the Paseo sidebar. In Chinese, use “Paseo 多主机会话跟进侧栏” so the follow-up purpose is unmistakable at first glance. Keep the wordmark short in the app (`Dogear` / `Dogear · 折角`).
 
-Write Chinese UI copy like a calm, direct tool built by a daily Paseo user—plain spoken verbs, no rhyming slogans, no coy anthropomorphism, and no corner brackets (`「」`) inside action buttons. Keep the four lanes crisp: **待处理**, **进行中**, **稍后** and **已完成**.
+Write Chinese UI copy like a calm, direct tool built by a daily Paseo user. Use plain verbs, no rhyming slogans, no coy anthropomorphism, and no corner brackets (`「」`) inside action buttons. Keep the four lanes crisp: **待处理**, **进行中**, **稍后** and **已完成**.
 
 Use the exact same verb roots across hover tooltips, the phone sheet, the composer pill and undo cards:
 - **Fold for later** → **Folded for later** (with return time) · Chinese: **稍后处理** → **已设为稍后处理**（附返回时间）

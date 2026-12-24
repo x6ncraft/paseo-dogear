@@ -40,5 +40,14 @@
     "follow-up",
     "snooze",
     "workspaces"
-  ]
+  ],
+  "author": "x6ncraft",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/x6ncraft/paseo-dogear.git"
+  },
+  "homepage": "https://github.com/x6ncraft/paseo-dogear#readme",
+  "bugs": {
+    "url": "https://github.com/x6ncraft/paseo-dogear/issues"
+  }
 }
