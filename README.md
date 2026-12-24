@@ -6,7 +6,7 @@ A dog-ear marks a page you’ve already read and want to return to. Dogear keeps
 
 [中文使用说明](OVERVIEW.zh-CN.md) · [Features and data access](OVERVIEW.md) · [Name and artwork](BRAND.md) · [Paseo sidebar API](https://paseo.sh/docs/plugins/sidebar-views)
 
-![Dogear in English, with project groups and the Display menu](assets/sidebar.png)
+![Dogear in English, with workspace groups and the Display menu](assets/sidebar.png)
 
 These previews run Dogear’s sidebar with sample chats, workspace names and host data. Provider icons match Paseo 0.22.4 on desktop.
 
@@ -19,7 +19,7 @@ paseo plugin install "$PWD" --id dogear
 paseo plugin ls dogear
 ```
 
-Paseo loads local plugins directly from their folders. Keep the folder in place. Only allow trusted plugin code in the client. Choose **Dogear** in the sidebar or in **Settings → Sidebar → Sidebar view**. Choose **« Back** to return to the native list. Use Paseo’s search above the sidebar to find a conversation. Hover over the clock with a folded corner, checkmark or return arrow to see what happens before you click. You can also search for **Toggle Dogear sidebar** in the Command Center.
+Paseo loads local plugins directly from their folders. Keep the folder in place. Only allow trusted plugin code in the client. Choose **Dogear** in the sidebar or in **Settings → Sidebar → Sidebar view**. Use the double up chevron at the top right to return to the native list. Use Paseo’s search above the sidebar to find a conversation. Hover over the clock with a folded corner, checkmark or return arrow to see what happens before you click. You can also search for **Toggle Dogear sidebar** in the Command Center.
 
 Connect the same installation host on each device for shared decisions. The queue includes the hosts connected in that app. The extra composer pill only appears on the installing host.
 
@@ -29,19 +29,21 @@ Connect the same installation host on each device for shared decisions. The queu
 | --- | --- |
 | Existing or newly finished chat with no decision | Inbox |
 | Read, rename or revisit | Same lane |
-| Agent running or starting | Active |
+| Agent starting, running or waiting on a task | Active |
 | Approval requested | Inbox, even if snoozed |
 | Fold for later and choose a return time | Later, then Inbox |
 | Check off a chat | Done until you reopen it or ask a new question |
 | New prompt after completion | Active during the turn, then Inbox |
 
+A running subagent keeps its parents in **Active** within the same workspace, even when the subagent is hidden. Background work and waits reported by the host also count. A child in another workspace does not activate its parent on its own. Approval requests and new errors still surface in **Inbox**.
+
 ## Organize the queue
 
-Open **Display** to group chats by project or see one flat list. Click a project header to collapse it. Each row identifies the workspace and includes the host on multi-host setups. Filter by host and opt in to subagents with a live parent in the same workspace. Chats from other workspaces or hosts and those with an archived parent appear by default. The launcher uses the same filters.
+Each tab groups chats **By workspace** by default. Click a group heading to collapse it. The heading shows the workspace and, on multi-host setups, its host. In **Display**, choose **By project** or **No grouping** to see those details on each chat instead. Filter by host and opt in to subagents with a live parent in the same workspace. Chats from other workspaces or hosts and those with an archived parent appear by default. The launcher uses the same filters.
 
 **Queue order** uses the latest user prompt time or the time a snooze expired. Reading or renaming leaves the chat in place. **Recent activity** follows the most recent activity. Both show approvals and errors first and sort **Later** by the next deadline.
 
-In **Manual order**, grab the grip on a desktop row to drag it or click for precise moves. On phones use the ellipsis. Moves apply within a project or across the flat list. New unranked chats precede ranked chats.
+In **Manual order**, drag a chat row on desktop or focus it and press `Alt+↑` or `Alt+↓`. On phones, use the ellipsis to move a chat up, down or to the top. Moves apply within the current workspace or project group, or across the flat list. New unranked chats precede ranked chats.
 
 The sidebar offers **Undo** for eight seconds after a decision. Use **Move to Inbox** to bring a chat back later.
 

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type RefObject } from "react";
 import { Pressable, Text, View } from "react-native";
 import { Modal, Icon, ScrollView } from "@getpaseo/plugin/client/ui";
 import { foldedClock, foldedClockTouch, mark } from "./brand";
@@ -119,6 +119,8 @@ export function DecisionSheet({ title, ...props }: ActionsProps & { title: strin
 }
 
 export function DisplayMenu({
+  controls,
+  inHeader,
   ui,
   b,
   view,
@@ -127,11 +129,13 @@ export function DisplayMenu({
   ui: UI;
   b: Board;
   view: ReturnType<typeof useListing>;
+  controls: RefObject<View | null>;
+  inHeader: boolean;
   close: () => void;
 }) {
   const { options: o, change, ready } = view;
   const { t } = b;
-  const ref = useDismiss(close, ui.compact);
+  const ref = useDismiss(close, ui.compact, controls);
   const section = (text: string) => (
     <Text style={[ui.small, { fontWeight: "600", paddingHorizontal: 8, paddingVertical: 4 }]}>
       {text}
@@ -144,12 +148,18 @@ export function DisplayMenu({
   const contents = (
     <View>
       {section(t("groupBy"))}
-      {(["byProject", "noGrouping"] as const).map((grouping) => (
+      {(["byWorkspace", "byProject", "noGrouping"] as const).map((grouping) => (
         <Choice
           ui={ui}
           key={grouping}
           text={t(grouping)}
-          icon={grouping === "byProject" ? "Folders" : "List"}
+          icon={
+            grouping === "byWorkspace"
+              ? "PanelsTopLeft"
+              : grouping === "byProject"
+                ? "Folders"
+                : "List"
+          }
           disabled={!ready}
           selected={o.grouping === grouping}
           onPress={() => choose({ grouping })}
@@ -233,7 +243,7 @@ export function DisplayMenu({
       <View
         ref={ref}
         style={{
-          marginTop: 34,
+          marginTop: inHeader ? 2 : 32,
           marginRight: 8,
           marginBottom: 8,
           width: 232,

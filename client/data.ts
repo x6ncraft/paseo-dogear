@@ -17,14 +17,14 @@ import {
   apply,
   canUndo,
   busy,
-  isError,
   reverse,
   stateOf,
+  waitingParents,
   type Change,
   type Items,
   type Lane,
 } from "../shared/state";
-import { compareChats, queuedAt, visible, reorder } from "../shared/order";
+import { compareChats, parentKey, queuedAt, visible, reorder } from "../shared/order";
 import { useWords } from "./i18n";
 
 export type Agent = PluginAgentSnapshot;
@@ -33,7 +33,10 @@ export type Agent = PluginAgentSnapshot;
 // Never read the transcript or compare a read-dependent update timestamp with a decision.
 async function readStamps(host: string, signal: AbortSignal) {
   const api = getPaseoClient(host);
-  const stamps: Record<string, { prompt: string | null; error: boolean; blocked: boolean }> = {};
+  const stamps: Record<
+    string,
+    { prompt: string | null; error: boolean; blocked: boolean; waiting: boolean }
+  > = {};
   let cursor: string | undefined;
   const seen = new Set<string>();
   do {
@@ -44,12 +47,13 @@ async function readStamps(host: string, signal: AbortSignal) {
     });
     for (const { agent } of res.entries) {
       if (agent.archivedAt) continue;
+      const waiting = (agent.waitingOn ?? 0) > 0;
       stamps[agent.id] = {
+        waiting,
         prompt: agent.lastUserMessageAt ?? null,
         error: agent.status === "error" || agent.attentionReason === "error",
         blocked:
-          agent.status === "running" ||
-          agent.status === "initializing" ||
+          busy(agent, waiting) ||
           agent.attentionReason === "permission" ||
           !!agent.pendingPermissions?.length,
       };
@@ -60,12 +64,29 @@ async function readStamps(host: string, signal: AbortSignal) {
   } while (cursor);
   return stamps;
 }
+// useAgents returns references only. Separate projections also notify us
+// when a child changes status, parent, or workspace without changing identity.
+function useLiveWork() {
+  const groups = useAgents({ groupBy: (a) => a.workspace.key });
+  const workspaceOf = new Map<string, string>();
+  for (const g of groups) for (const ref of g.items) workspaceOf.set(ref.key, g.key);
+  const links = useAgents({
+    where: (a) => !a.background,
+    groupBy: (a) => parentKey(a) ?? [],
+  });
+  const parentOf = new Map<string, string>();
+  for (const g of links) for (const child of g.items) parentOf.set(child.key, g.key);
+  const active = new Set(useAgents({ where: (a) => !a.background && busy(a) }).map((r) => r.key));
+  return { workspaceOf, active, waiting: waitingParents(active, parentOf, workspaceOf) };
+}
+
 const empty: Items = {};
 export type Move = "done" | "inbox" | number;
 type Undo = { changes: Change[]; writes: Change[]; move: Move; expires: number };
 export function useBoard() {
   const t = useWords();
   const settings = useSettings(board);
+  const live = useLiveWork();
   const toast = useToast();
   const hosts = useHosts();
   const online = hosts.filter((h) => h.status === "online");
@@ -118,7 +139,14 @@ export function useBoard() {
     return data?.[ref.id];
   }
   function lane(a: Agent): Lane {
-    return stateOf(a, items[agentKey(a.ref)], stamp(a.ref, true)?.prompt, now);
+    const snapshot = stamp(a.ref, true);
+    return stateOf(
+      a,
+      items[agentKey(a.ref)],
+      snapshot?.prompt,
+      now,
+      live.waiting.has(a.ref.key) || snapshot?.waiting,
+    );
   }
   function deadline(ref: AgentRef) {
     return items[agentKey(ref)]?.until ?? 0;
@@ -186,7 +214,7 @@ export function useBoard() {
         continue;
       }
       const current = stamp(ref);
-      if (!current || current.blocked) {
+      if (!current || current.blocked || live.active.has(ref.key) || live.waiting.has(ref.key)) {
         if (snapshots[online.findIndex((h) => h.serverId === ref.hostId)]?.isPending)
           toast.show(t("wait"));
         else {
@@ -209,6 +237,7 @@ export function useBoard() {
   return {
     t,
     hosts,
+    workspaceOf: live.workspaceOf,
     order,
     saveOrder,
     entered,
@@ -237,14 +266,11 @@ export function useBoard() {
 export type Board = ReturnType<typeof useBoard>;
 
 const defaults = display.schema.parse({});
-export function useVisibility() {
+export function useVisibility({ workspaceOf }: Board) {
   const settings = useSettings(display);
   const options = settings.status === "ready" ? settings.values : defaults;
   const toast = useToast(),
     t = useWords();
-  const groups = useAgents({ groupBy: (a) => a.workspace.key });
-  const workspaceOf = new Map<string, string>();
-  for (const g of groups) for (const ref of g.items) workspaceOf.set(ref.key, g.key);
   async function change(patch: Partial<Display>) {
     if (settings.status !== "ready" || settings.saving) return;
     if (!(await settings.save({ ...options, ...patch }, settings.revision))) {
@@ -264,7 +290,7 @@ export function useVisibility() {
 // Use the same projection for the launcher and the view, including filtered hosts
 // and background/archiving workspaces. A group is represented by its first workspace.
 export function useLanes(b: Board) {
-  const view = useVisibility();
+  const view = useVisibility(b);
   const { options } = view;
   const projects = useWorkspaces({
     hosts: options.host ? [options.host] : undefined,
@@ -304,7 +330,12 @@ export function useListing(b: Board, lane: Lane) {
   const groups = new Map<string, { workspace: WorkspaceRef; rows: AgentRef[] }>();
   for (const r of list) {
     const ws = workspaces.get(workspaceOf.get(r.key)!)!;
-    const key = options.grouping === "byProject" ? ws.project : "all";
+    const key =
+      options.grouping === "byWorkspace"
+        ? ws.ref.key
+        : options.grouping === "byProject"
+          ? ws.project
+          : "all";
     let g = groups.get(key);
     if (!g) {
       g = { workspace: ws.ref, rows: [] };

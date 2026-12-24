@@ -10,7 +10,7 @@ import {
 import { Icon, ProjectIcon, ProviderIcon } from "@getpaseo/plugin/client/ui";
 import { isError, type Lane } from "../shared/state";
 import { Action, Snooze, type UI } from "./controls";
-import { DecisionSheet, Decisions } from "./menu";
+import { DecisionSheet } from "./menu";
 import { foldedClock } from "./brand";
 import { elapsed, when } from "./i18n";
 import type { Agent, Board } from "./data";
@@ -21,6 +21,7 @@ type Context = Pick<PluginSidebarViewProps, "active" | "navigation"> & {
   b: Board;
   lane: Lane;
   manual: boolean;
+  byWorkspace: boolean;
   narrow: boolean;
   list: readonly AgentRef[];
 };
@@ -39,7 +40,9 @@ export function Section({ ctx, rows, workspace, grouped }: GroupProps) {
   const [hover, setHover] = useState(false);
   const source = useRef<string | null>(null);
   const project = w?.project;
-  const label = project ? w.projectDisplayName || project.id : b.t("noProject");
+  const projectLabel = project ? w.projectDisplayName || project.id : b.t("noProject");
+  const label = ctx.byWorkspace ? w?.title || w?.name || workspace.id : projectLabel;
+  const host = ctx.byWorkspace && b.hosts.length > 1 ? b.hostName(workspace.hostId) : null;
   return (
     <View>
       {grouped && (
@@ -65,13 +68,22 @@ export function Section({ ctx, rows, workspace, grouped }: GroupProps) {
         >
           <Icon name={open ? "ChevronDown" : "ChevronRight"} size={14} color={c.foregroundMuted} />
           {project ? (
-            <ProjectIcon project={project} size={14} displayName={label} />
+            <ProjectIcon project={project} size={14} displayName={projectLabel} />
           ) : (
             <Icon name="Folder" size={14} color={c.foregroundMuted} />
           )}
-          <Text numberOfLines={1} style={[ui.normal, { flex: 1, minWidth: 0, fontWeight: "600" }]}>
+          <Text
+            numberOfLines={1}
+            style={[ui.normal, { flexShrink: 1, minWidth: 0, fontWeight: "600" }]}
+          >
             {label}
           </Text>
+          {host && (
+            <Text numberOfLines={1} style={[ui.small, { maxWidth: "38%" }]}>
+              {host}
+            </Text>
+          )}
+          <View style={{ flex: 1 }} />
           <Text style={[ui.small, { fontVariant: ["tabular-nums"] }]}>{rows.length}</Text>
         </Pressable>
       )}
@@ -94,15 +106,21 @@ function ChatBody({ a, ctx, rows, index, source }: ChatProps & { a: Agent }) {
     { c } = ui,
     { t } = b;
   const r = a.ref;
-  const [picker, show] = useState<"time" | "order" | "sheet" | null>(null);
+  const [picker, show] = useState<"time" | "sheet" | null>(null);
   const [hover, setHover] = useState(false),
     [focused, setFocused] = useState(false);
   const manual = ctx.manual && rows.length > 1;
   const order = (from: number, to: number) => void b.saveOrder(ctx.list, rows, from, to);
-  const drag = useDrag(source, r.key, manual && !ui.compact && !b.saving, (src, after) => {
-    const from = rows.findIndex((x) => x.key === src);
-    if (from >= 0) order(from, index + Number(after) - Number(from < index));
-  });
+  const drag = useDrag(
+    source,
+    r.key,
+    manual && !ui.compact && !b.saving,
+    (src, after) => {
+      const from = rows.findIndex((x) => x.key === src);
+      if (from >= 0) order(from, index + Number(after) - Number(from < index));
+    },
+    (delta) => order(index, index + delta),
+  );
   const selected = active.agent?.key === r.key;
   const sortable = manual
     ? { index, count: rows.length, move: (to: number) => order(index, to) }
@@ -123,27 +141,15 @@ function ChatBody({ a, ctx, rows, index, source }: ChatProps & { a: Agent }) {
   const reveal = hover || focused || picker || selected;
   const [pressed, setPressed] = useState(false);
   const close = () => show(null);
-  const context = [w?.name || w?.title, b.hosts.length > 1 ? b.hostName(r.hostId) : null]
-    .filter(Boolean)
-    .join(" · ");
+  const context = ctx.byWorkspace
+    ? ""
+    : [w?.title || w?.name, b.hosts.length > 1 ? b.hostName(r.hostId) : null]
+        .filter(Boolean)
+        .join(" · ");
   const model = a.model || a.provider;
+  const stacked = ctx.narrow && !!context;
   return (
-    <View ref={drag.row}>
-      {drag.line && (
-        <View
-          pointerEvents="none"
-          style={{
-            position: "absolute",
-            height: 2,
-            left: 2,
-            right: 2,
-            [drag.line]: 0,
-            zIndex: 2,
-            backgroundColor: c.foreground,
-            borderRadius: 1,
-          }}
-        />
-      )}
+    <View>
       <View
         onFocus={() => setFocused(true)}
         onBlur={() => setFocused(false)}
@@ -151,6 +157,7 @@ function ChatBody({ a, ctx, rows, index, source }: ChatProps & { a: Agent }) {
         onPointerLeave={() => setHover(false)}
       >
         <View
+          ref={drag.row}
           style={{
             flexDirection: "row",
             alignItems: "center",
@@ -166,20 +173,23 @@ function ChatBody({ a, ctx, rows, index, source }: ChatProps & { a: Agent }) {
                   : "transparent",
           }}
         >
-          {sortable && !ui.compact && (
-            <Pressable
-              ref={drag.grip}
-              accessibilityRole="button"
-              accessibilityLabel={t("reorder") + " · " + title}
-              accessibilityHint={t("actions")}
-              disabled={b.saving}
-              onPress={() => show(picker === "order" ? null : "order")}
-              style={{ width: 21, height: 32, alignItems: "center", justifyContent: "center" }}
-            >
-              <Icon name="GripVertical" size={14} color={c.foregroundMuted} />
-            </Pressable>
+          {drag.line && (
+            <View
+              pointerEvents="none"
+              style={{
+                position: "absolute",
+                height: 2,
+                left: 2,
+                right: 2,
+                [drag.line]: 0,
+                zIndex: 2,
+                backgroundColor: c.foreground,
+                borderRadius: 1,
+              }}
+            />
           )}
           <Pressable
+            ref={drag.chat}
             style={{
               flex: 1,
               minWidth: 0,
@@ -187,7 +197,7 @@ function ChatBody({ a, ctx, rows, index, source }: ChatProps & { a: Agent }) {
               gap: 8,
               alignItems: "center",
               paddingVertical: ui.compact ? 7 : 4,
-              paddingLeft: sortable && !ui.compact ? 1 : 8,
+              paddingLeft: 8,
               paddingRight: 4,
               minHeight: ui.compact ? 48 : 42,
             }}
@@ -215,14 +225,14 @@ function ChatBody({ a, ctx, rows, index, source }: ChatProps & { a: Agent }) {
               >
                 {title}
               </Text>
-              {ctx.narrow && (
+              {stacked && (
                 <Text numberOfLines={1} style={ui.small}>
                   {context}
                 </Text>
               )}
               <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
                 <Text numberOfLines={1} style={[ui.small, { flex: 1, minWidth: 0 }]}>
-                  {ctx.narrow ? model : [context, model].filter(Boolean).join(" · ")}
+                  {stacked ? model : [context, model].filter(Boolean).join(" · ")}
                 </Text>
                 <Text numberOfLines={1} style={[ui.small, { color: tone, maxWidth: "49%" }]}>
                   {hint}
@@ -277,13 +287,6 @@ function ChatBody({ a, ctx, rows, index, source }: ChatProps & { a: Agent }) {
         {picker === "sheet" && (markable || sortable) && (
           <DecisionSheet
             {...{ title, ui, b, lane, close, sortable, markable }}
-            move={(target) => b.move([r], target)}
-          />
-        )}
-        {picker === "order" && sortable && (
-          <Decisions
-            {...{ ui, b, lane, close, sortable }}
-            markable={false}
             move={(target) => b.move([r], target)}
           />
         )}

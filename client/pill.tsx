@@ -13,7 +13,7 @@ import { when } from "./i18n";
 export function ReviewPill({ agentId, openPopover }: PluginComposerPillItemProps) {
   const a = useAgent(agentId);
   const b = useBoard();
-  const { includes } = useVisibility();
+  const { includes } = useVisibility(b);
   if (!a || !includes(a) || b.unavailable) return null;
   const lane = b.lane(a);
   if (lane === "running" || a.attentionReason === "permission") return null;

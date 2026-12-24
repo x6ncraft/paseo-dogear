@@ -11,6 +11,7 @@ import {
   lanes,
   reverse,
   stateOf,
+  waitingParents,
   type Change,
   type Decision,
   type Items,
@@ -87,10 +88,58 @@ describe("review queue", () => {
       }
     }
     for (const status of ["idle", "closed", "error"]) {
-      const stopped = { ...idle, status, backgroundWork: { count: 1 } };
+      const stopped = { ...idle, status, backgroundWork: { count: 0 } };
       assert.equal(busy(stopped), false);
       assert.equal(stateOf(stopped, undefined, first, now), "inbox");
     }
+  });
+
+  test("background work and daemon waitingOn keep idle agents active until their work ends", () => {
+    const working = { ...idle, backgroundWork: { count: 1 } };
+    assert.ok(busy(working));
+    assert.ok(busy(idle, true));
+    for (const mark of [undefined, done, later]) {
+      assert.equal(stateOf(working, mark, first, now), "running");
+      assert.equal(stateOf(idle, mark, first, now, true), "running");
+      assert.equal(
+        stateOf({ ...working, attentionReason: "permission" }, mark, first, now, true),
+        "inbox",
+      );
+      assert.equal(stateOf(failed, mark, first, now, true), "inbox");
+    }
+    assert.equal(stateOf(idle, done, first, now, false), "done");
+  });
+
+  test("busy grandchildren keep local parents active, stopping at workspace boundaries and missing links", () => {
+    const spaces = new Map([
+      ["root", "alpha"],
+      ["parent", "beta"],
+      ["child", "beta"],
+      ["leaf", "beta"],
+    ]);
+    const parents = new Map([
+      ["leaf", "child"],
+      ["child", "parent"],
+      ["parent", "root"],
+    ]);
+    const waiting = waitingParents(new Set(["leaf"]), parents, spaces);
+    assert.deepEqual(waiting, new Set(["parent", "child"]));
+    assert.equal(stateOf(idle, undefined, first, now, waiting.has("parent")), "running");
+    assert.equal(stateOf(idle, undefined, first, now, waiting.has("root")), "inbox");
+    assert.equal(waitingParents(new Set(), parents, spaces).size, 0);
+    spaces.delete("child");
+    assert.equal(waitingParents(new Set(["leaf"]), parents, spaces).size, 0);
+  });
+
+  test("cyclic or shared parent chains terminate", () => {
+    const workspaces = new Map(["a", "b", "c", "d"].map((k) => [k, "ws"]));
+    const links = new Map([
+      ["a", "b"],
+      ["b", "c"],
+      ["c", "b"],
+      ["d", "b"],
+    ]);
+    assert.deepEqual(waitingParents(new Set(["a", "d"]), links, workspaces), new Set(["b", "c"]));
   });
 
   test("permission requests override activity and every prior decision", () => {

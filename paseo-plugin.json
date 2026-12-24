@@ -1,14 +1,14 @@
 {
   "id": "dogear",
   "name": "Dogear · Agent Inbox",
-  "description": "A multi-host agent inbox for Paseo’s sidebar that groups chats by project, supports steady or manual ordering, and keeps read replies pending until you fold them for later or mark them done.",
+  "description": "A multi-host agent inbox for Paseo’s sidebar that groups chats by workspace or project, supports queue or manual ordering, and keeps read replies pending until you fold them for later or mark them done.",
   "requirements": {
     "paseo": ">=0.22.4"
   },
   "translations": {
     "zh-CN": {
       "name": "Dogear · 折角",
-      "description": "Paseo 多主机会话跟进侧栏。汇总各主机的 Agent 会话，可按项目分组或手动排序；点开回复不会从待处理消失，暂时没空可设时间稍后处理，跟进完再标为完成。",
+      "description": "Paseo 多主机会话跟进侧栏。汇总各主机的 Agent 会话，可按工作区或项目分组、支持手动排序；点开回复不会从待处理消失，暂时没空可设时间稍后处理，跟进完再标为完成。",
       "media": [
         "assets/sidebar-zh-CN.png",
         "assets/actions-zh-CN.png"

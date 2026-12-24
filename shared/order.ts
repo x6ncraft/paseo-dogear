@@ -1,17 +1,23 @@
 import type { PluginAgentSnapshot } from "@getpaseo/plugin";
-import { isError, type Decision } from "./state.ts";
+import { agentKey, isError, type Decision } from "./state.ts";
 
 type Relation = Pick<
   PluginAgentSnapshot,
   "background" | "hostId" | "workspace" | "parentAgent" | "parentAgentId"
 >;
 
+export function parentKey(a: Relation) {
+  return (
+    a.parentAgent?.key ??
+    (a.parentAgentId ? agentKey({ hostId: a.hostId, id: a.parentAgentId }) : null)
+  );
+}
+
 // The live collection excludes archived agents. A parent reference alone cannot
 // tell us whether the parent is still visible or belongs to this workspace.
 export function visible(a: Relation, workspaceOf: ReadonlyMap<string, string>, helpers: boolean) {
   if (a.background) return false;
-  const parent =
-    a.parentAgent?.key ?? (a.parentAgentId ? JSON.stringify([a.hostId, a.parentAgentId]) : null);
+  const parent = parentKey(a);
   return helpers || !parent || workspaceOf.get(parent) !== a.workspace.key;
 }
 

@@ -13,7 +13,7 @@ import type { UI } from "./controls";
 export type Hint = { title: string; detail?: string };
 type Position = { top: number } | { bottom: number };
 type Controller = { show: (button: View, hint: Hint) => void; hide: (button?: View) => void };
-const Hints = createContext<Controller | null>(null);
+export const Hints = createContext<Controller | null>(null);
 
 // One non-interactive layer outside the scroll view. The first and last rows can show
 // the same hint without clipping, moving the list, or stealing a click from the row.
@@ -38,9 +38,11 @@ export function useHints() {
           button.measureInWindow((_x, y, _w, h) => {
             if (owner !== button || !h || !height) return;
             const offset = y - top;
-            if (offset + h < 0 || offset > height) return;
+            if (offset > height) return;
             const position =
-              offset + h + 108 < height ? { top: offset + h + 5 } : { bottom: height - offset + 5 };
+              offset + h + 108 < height
+                ? { top: Math.max(2, offset + h + 5) }
+                : { bottom: height - offset + 5 };
             setTip({ ...hint, ...position });
           });
         });
@@ -64,11 +66,7 @@ export function SidebarFrame({
   const { pane, tip, controller } = hints;
   return (
     <Hints.Provider value={controller}>
-      <View
-        ref={pane}
-        collapsable={false}
-        style={{ flex: 1, minHeight: 0, paddingHorizontal: 8, paddingTop: 4 }}
-      >
+      <View ref={pane} collapsable={false} style={{ flex: 1, minHeight: 0, paddingHorizontal: 8 }}>
         {children}
         {tip ? (
           <View

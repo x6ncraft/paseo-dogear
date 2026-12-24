@@ -2,33 +2,51 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { Platform, type View } from "react-native";
 
-// Keep native rows as ordinary Pressables. Web attaches only to the grip and
-// its own group, and passes no conversation identifiers to external drop targets.
+// Web only. The time picker is a sibling. Capture the pointer origin because
+// dragstart targets the draggable ancestor even when an action was pressed.
 export function useDrag(
   source: RefObject<string | null>,
   key: string,
   enabled: boolean,
   move: (source: string, after: boolean) => void,
+  step: (delta: -1 | 1) => void,
 ) {
   const row = useRef<View>(null),
-    grip = useRef<View>(null);
+    chat = useRef<View>(null);
   const [line, setLine] = useState<"top" | "bottom" | null>(null);
-  const latest = useRef(move);
-  latest.current = move;
+  const latest = useRef({ move, step });
+  latest.current = { move, step };
   useEffect(() => {
     if (!(Platform.OS === "web" && enabled)) return;
     const target = row.current as unknown as HTMLElement;
-    const handle = grip.current as unknown as HTMLElement;
-    if (!target || !handle) return;
-    handle.draggable = true;
-    handle.style.cursor = "grab";
+    const body = chat.current as unknown as HTMLElement;
+    if (!target || !body) return;
+    target.draggable = true;
+    let allowed = false;
+    function origin(e: PointerEvent) {
+      allowed = e.button === 0 && (target === e.target || body.contains(e.target as Node));
+    }
+    function keydown(e: KeyboardEvent) {
+      if (e.target !== body || !e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+      if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
+      e.preventDefault();
+      e.stopPropagation();
+      latest.current.step(e.key === "ArrowUp" ? -1 : 1);
+    }
     function start(e: DragEvent) {
-      if (!e.dataTransfer) return;
+      if (!allowed || !e.dataTransfer) {
+        e.preventDefault();
+        return;
+      }
       e.stopPropagation();
       source.current = key;
       e.dataTransfer.effectAllowed = "move";
       e.dataTransfer.setData("application/x-dogear-reorder", "1");
-      e.dataTransfer.setDragImage(target, 12, target.offsetHeight / 2);
+      e.dataTransfer.setDragImage(
+        target,
+        e.clientX - target.getBoundingClientRect().left,
+        target.offsetHeight / 2,
+      );
     }
     function after(e: DragEvent) {
       const rect = target.getBoundingClientRect();
@@ -54,29 +72,32 @@ export function useDrag(
       e.preventDefault();
       e.stopPropagation();
       end();
-      if (src !== key) latest.current(src, after(e));
+      if (src !== key) latest.current.move(src, after(e));
     }
-    handle.addEventListener("dragstart", start);
-    handle.addEventListener("dragend", end);
+    target.addEventListener("pointerdown", origin, true);
+    body.addEventListener("keydown", keydown);
+    target.addEventListener("dragstart", start);
+    target.addEventListener("dragend", end);
     target.addEventListener("dragover", over);
     target.addEventListener("dragleave", leave);
     target.addEventListener("drop", drop);
     return () => {
       if (source.current === key) source.current = null;
-      handle.draggable = false;
-      handle.style.cursor = "";
-      handle.removeEventListener("dragstart", start);
-      handle.removeEventListener("dragend", end);
+      target.draggable = false;
+      target.removeEventListener("pointerdown", origin, true);
+      body.removeEventListener("keydown", keydown);
+      target.removeEventListener("dragstart", start);
+      target.removeEventListener("dragend", end);
       target.removeEventListener("dragover", over);
       target.removeEventListener("dragleave", leave);
       target.removeEventListener("drop", drop);
     };
   }, [source, key, enabled]);
-  return { row, grip, line: enabled ? line : null };
+  return { row, chat, line: enabled ? line : null };
 }
 
 // The sidebar covers only part of the desktop. Dismiss even for clicks beyond it.
-export function useDismiss(close: () => void, compact: boolean) {
+export function useDismiss(close: () => void, compact: boolean, controls: RefObject<View | null>) {
   const panel = useRef<View>(null);
   useEffect(() => {
     if (!(Platform.OS === "web" && !compact)) return;
@@ -84,7 +105,8 @@ export function useDismiss(close: () => void, compact: boolean) {
     const doc = el?.ownerDocument;
     if (!doc) return;
     function outside(e: PointerEvent) {
-      if (!el.contains(e.target as Node)) close();
+      const buttons = controls.current as unknown as HTMLElement | null;
+      if (!el.contains(e.target as Node) && !buttons?.contains(e.target as Node)) close();
     }
     function escape(e: KeyboardEvent) {
       if (e.key === "Escape") {
@@ -98,6 +120,6 @@ export function useDismiss(close: () => void, compact: boolean) {
       doc.removeEventListener("pointerdown", outside, true);
       doc.removeEventListener("keydown", escape, true);
     };
-  }, [close, compact]);
+  }, [close, compact, controls]);
   return panel;
 }

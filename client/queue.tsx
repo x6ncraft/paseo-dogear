@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { ActivityIndicator, Pressable, Text, View } from "react-native";
 import type { PluginSidebarViewProps } from "@getpaseo/plugin/client";
 import { Icon, ScrollView } from "@getpaseo/plugin/client/ui";
@@ -6,7 +6,8 @@ import { lanes, type Lane } from "../shared/state";
 import { useBoard, useListing } from "./data";
 import { Action, Choice, glyphs, palette } from "./controls";
 import { mark, restingMark } from "./brand";
-import { useHints, SidebarFrame } from "./hints";
+import type { HeaderSlot } from "./header";
+import { Hints, useHints, SidebarFrame } from "./hints";
 import { when } from "./i18n";
 import { Section } from "./rows";
 import { DisplayMenu } from "./menu";
@@ -17,7 +18,8 @@ export function Queue({
   theme,
   layout,
   exit,
-}: PluginSidebarViewProps & { exit: () => void }) {
+  header,
+}: PluginSidebarViewProps & { header: HeaderSlot; exit: () => void }) {
   const ui = palette(theme, layout.compact || layout.platform !== "web");
   const { c } = ui;
   const b = useBoard(),
@@ -28,7 +30,17 @@ export function Queue({
   const { host, helpers } = options;
   const [width, resize] = useState(320);
   const narrow = width < 25 * (ui.small.fontSize ?? 11);
-  const ctx = { ui, b, lane, list, narrow, active, navigation, manual: options.sort === "manual" };
+  const ctx = {
+    byWorkspace: options.grouping === "byWorkspace",
+    ui,
+    b,
+    lane,
+    list,
+    narrow,
+    active,
+    navigation,
+    manual: options.sort === "manual",
+  };
   const [display, showDisplay] = useState(false);
   const hints = useHints();
   const trouble = b.unavailable || b.failed;
@@ -45,33 +57,11 @@ export function Queue({
     !b.loading;
   const hasOtherWork = grouped.some((g) => g.key === "running" || g.key === "later");
   const hasFinished = grouped.some((g) => g.key === "done");
-  return (
-    <SidebarFrame hints={hints} ui={ui}>
-      <View
-        onLayout={(e) => resize(e.nativeEvent.layout.width)}
-        style={{
-          flexDirection: "row",
-          alignItems: "center",
-          gap: 4,
-          marginBottom: 7,
-          paddingLeft: 6,
-        }}
-      >
-        <Icon icon={mark} size={21} color={c.foreground} />
-        <Text
-          numberOfLines={1}
-          style={[
-            ui.normal,
-            {
-              flex: 1,
-              letterSpacing: -0.2,
-              fontWeight: "600",
-              fontSize: theme.fontSize?.base ?? 14,
-            },
-          ]}
-        >
-          {t("brand")}
-        </Text>
+  const mount = useSyncExternalStore(header.subscribe, header.get);
+  const controls = useRef<View>(null);
+  const actions = (
+    <Hints.Provider value={hints.controller}>
+      <View ref={controls} style={{ flexDirection: "row", gap: 2 }}>
         <Action
           ui={ui}
           label={t("display")}
@@ -83,13 +73,48 @@ export function Queue({
         <Action
           ui={ui}
           label={t("aside")}
-          caption={t("back")}
           hint={{ title: t("aside") }}
-          icon="ChevronsLeft"
+          icon="ChevronsUp"
           onPress={exit}
         />
       </View>
+    </Hints.Provider>
+  );
+  useLayoutEffect(() => {
+    if (!mount) return;
+    mount(actions);
+    return () => mount(null);
+  }, [mount, actions]);
+  return (
+    <SidebarFrame hints={hints} ui={ui}>
+      {!mount && (
+        <View
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            gap: 8,
+            paddingHorizontal: 8,
+            minHeight: ui.compact ? 44 : 28,
+            marginBottom: 7,
+          }}
+        >
+          <Icon icon={mark} size={ui.compact ? 20 : 16} color={c.foregroundMuted} />
+          <Text
+            numberOfLines={1}
+            style={{
+              flex: 1,
+              fontSize: theme.fontSize?.base ?? 14,
+              fontWeight: "400",
+              color: c.foregroundMuted,
+            }}
+          >
+            {t("brand")}
+          </Text>
+          {actions}
+        </View>
+      )}
       <View
+        onLayout={(e) => resize(e.nativeEvent.layout.width)}
         style={{
           flexDirection: "row",
           marginTop: 5,
@@ -178,7 +203,7 @@ export function Queue({
             <Section
               key={lane + ":" + options.grouping + ":" + key}
               ctx={ctx}
-              grouped={options.grouping === "byProject"}
+              grouped={options.grouping !== "noGrouping"}
               {...g}
             />
           ))}
@@ -267,7 +292,16 @@ export function Queue({
           </Pressable>
         </View>
       ) : null}
-      {display && <DisplayMenu ui={ui} b={b} view={view} close={() => showDisplay(false)} />}
+      {display && (
+        <DisplayMenu
+          controls={controls}
+          inHeader={!!mount}
+          ui={ui}
+          b={b}
+          view={view}
+          close={() => showDisplay(false)}
+        />
+      )}
     </SidebarFrame>
   );
 }

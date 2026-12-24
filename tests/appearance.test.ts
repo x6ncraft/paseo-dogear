@@ -8,7 +8,10 @@ test("v1 decisions and legacy per-lane device settings remain valid", () => {
   assert.equal(display.scope, "device");
   assert.equal(board.scope, "host");
   const options = display.schema.parse({ inbox: false, done: true });
-  assert.deepEqual(options, { grouping: "byProject", sort: "queued", helpers: false, host: "" });
+  assert.deepEqual(options, { grouping: "byWorkspace", sort: "queued", helpers: false, host: "" });
+  for (const grouping of ["byWorkspace", "byProject", "noGrouping"]) {
+    assert.equal(display.schema.parse({ grouping }).grouping, grouping);
+  }
   assert.deepEqual(board.schema.parse({}), { items: {}, order: [] });
   const items = { '["offline","same"]': { prompt: null, error: true, until: 123 } };
   assert.deepEqual(board.schema.parse({ items }), { items, order: [] });

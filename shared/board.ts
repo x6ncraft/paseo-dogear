@@ -26,7 +26,7 @@ export const display = defineSettings({
   version: 1,
   scope: "device",
   schema: z.object({
-    grouping: z.enum(["byProject", "noGrouping"]).default("byProject"),
+    grouping: z.enum(["byWorkspace", "byProject", "noGrouping"]).default("byWorkspace"),
     sort: z.enum(["queued", "recent", "manual"]).default("queued"),
     host: z.string().default(""),
     helpers: z.boolean().default(false),

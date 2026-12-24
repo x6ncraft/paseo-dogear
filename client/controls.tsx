@@ -56,7 +56,6 @@ export type UI = ReturnType<typeof palette>;
 export function Action({
   ui,
   label,
-  caption,
   hint,
   icon,
   onPress,
@@ -65,7 +64,6 @@ export function Action({
 }: {
   ui: UI;
   label: string;
-  caption?: string;
   hint?: Hint;
   icon: PluginIcon;
   onPress: () => void;
@@ -97,10 +95,7 @@ export function Action({
         onPress();
       }}
       style={({ pressed }) => ({
-        width: caption ? undefined : hit,
-        flexDirection: "row",
-        gap: 2,
-        paddingHorizontal: caption ? 6 : 0,
+        width: hit,
         height: hit,
         borderRadius: 7,
         alignItems: "center",
@@ -118,15 +113,10 @@ export function Action({
       <View pointerEvents="none">
         <Icon
           icon={icon}
-          color={hover || selected || caption ? c.foreground : c.foregroundMuted}
+          color={hover || selected ? c.foreground : c.foregroundMuted}
           size={ui.compact ? 19 : 16}
         />
       </View>
-      {caption ? (
-        <Text numberOfLines={1} style={[ui.small, { color: c.foreground, fontWeight: "500" }]}>
-          {caption}
-        </Text>
-      ) : null}
     </Pressable>
   );
 }

@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from "react";
+import { useLayoutEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Text, View } from "react-native";
 import {
   type PluginClientContext,
@@ -8,6 +8,7 @@ import {
 import { SidebarRow } from "@getpaseo/plugin/client/ui";
 import { useBoard, useLanes } from "./client/data";
 import { mark } from "./client/brand";
+import { createHeaderSlot } from "./client/header";
 import { Queue } from "./client/queue";
 import { ReviewPill } from "./client/pill";
 
@@ -19,40 +20,60 @@ export default function register(client: PluginClientContext) {
   const toggle = () => controller.toggle(id);
   const subscribe = (fn: () => void) => controller.subscribe(fn);
   const isOpen = () => controller.isActive(id);
-  function Launcher({ theme }: PluginSidebarItemProps) {
+  const header = createHeaderSlot();
+  function Badge({ theme }: PluginSidebarItemProps) {
     const b = useBoard();
     const { pending } = useLanes(b);
     const c = theme.colors;
     return (
-      <SidebarRow
-        icon={mark}
-        label={title}
-        onPress={() => void toggle()}
-        trailing={
-          <View
-            style={{
-              borderRadius: 6,
-              paddingHorizontal: 7,
-              paddingVertical: 2,
-              backgroundColor: c.surface2,
-            }}
-          >
-            <Text
-              style={{ fontWeight: "600", color: c.foreground, fontSize: theme.fontSize?.sm ?? 12 }}
-            >
-              {b.unavailable ? "!" : b.loading ? "…" : pending}
-            </Text>
-          </View>
-        }
-      />
+      <View
+        style={{
+          borderRadius: 6,
+          paddingHorizontal: 7,
+          paddingVertical: 2,
+          backgroundColor: c.surface2,
+        }}
+      >
+        <Text
+          style={{ fontWeight: "600", color: c.foreground, fontSize: theme.fontSize?.sm ?? 12 }}
+        >
+          {b.unavailable ? "!" : b.loading ? "…" : pending}
+        </Text>
+      </View>
     );
   }
   function Entry(props: PluginSidebarItemProps) {
     const open = useSyncExternalStore(subscribe, isOpen);
-    return open ? null : <Launcher {...props} />;
+    const [buttons, setButtons] = useState<ReactNode>(null);
+    useLayoutEffect(() => header.mount(setButtons), []);
+    const compact = props.layout.compact || props.layout.platform !== "web";
+    return (
+      <View>
+        <SidebarRow
+          icon={mark}
+          label={title}
+          onPress={() => void toggle()}
+          trailing={open ? <View style={{ width: compact ? 90 : 56 }} /> : <Badge {...props} />}
+        />
+        {/* Keep the independent actions out of SidebarRow's pressable trailing area. */}
+        {open && (
+          <View
+            style={{
+              position: "absolute",
+              top: 0,
+              bottom: 0,
+              right: props.layout.compact ? 8 : 16,
+              justifyContent: "center",
+            }}
+          >
+            {buttons}
+          </View>
+        )}
+      </View>
+    );
   }
   function Sidebar(props: PluginSidebarViewProps) {
-    return <Queue {...props} exit={() => void controller.selectDefault()} />;
+    return <Queue {...props} header={header} exit={() => void controller.selectDefault()} />;
   }
   const remove = [
     client.addSidebarView({

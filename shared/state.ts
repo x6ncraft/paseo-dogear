@@ -8,6 +8,7 @@ export type Decision = {
 export type Items = Record<string, Decision>;
 export type Signal = {
   status: string;
+  backgroundWork?: { count: number } | null;
   attentionReason: string | null;
 };
 export type Change = { key: string; value?: Decision };
@@ -16,17 +17,48 @@ export const lanes: Lane[] = ["inbox", "running", "later", "done"];
 export function isError(a: Signal) {
   return a.status === "error" || a.attentionReason === "error";
 }
-export function busy(a: Signal) {
-  return a.status === "running" || a.status === "initializing";
+export function busy(a: Pick<Signal, "status" | "backgroundWork">, waiting = false) {
+  return (
+    a.status === "running" ||
+    a.status === "initializing" ||
+    (a.backgroundWork?.count ?? 0) > 0 ||
+    waiting
+  );
+}
+
+// Only infer waits along live links in the same workspace. Once an ancestor
+// was visited, its whole chain is covered, including malformed cycles.
+export function waitingParents(
+  active: ReadonlySet<string>,
+  parentOf: ReadonlyMap<string, string>,
+  workspaceOf: ReadonlyMap<string, string>,
+) {
+  const waiting = new Set<string>();
+  for (const key of active) {
+    const workspace = workspaceOf.get(key);
+    if (!workspace) continue;
+    let parent = parentOf.get(key);
+    while (
+      parent &&
+      parent !== key &&
+      workspaceOf.get(parent) === workspace &&
+      !waiting.has(parent)
+    ) {
+      waiting.add(parent);
+      parent = parentOf.get(parent);
+    }
+  }
+  return waiting;
 }
 export function stateOf(
   a: Signal,
   mark: Decision | undefined,
   prompt: string | null | undefined,
   now: number,
+  waiting = false,
 ): Lane {
   if (a.attentionReason === "permission") return "inbox";
-  if (busy(a) && !isError(a)) return "running";
+  if (busy(a, waiting) && !isError(a)) return "running";
   if (!mark || (isError(a) && !mark.error)) return "inbox";
   // Reading and renaming change updatedAt. Only a new human prompt invalidates a decision.
   // undefined means that the request stamp is unavailable. Never hide an unverified turn.

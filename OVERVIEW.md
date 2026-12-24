@@ -2,7 +2,7 @@ You open an agent reply and get interrupted. When you come back, the unread dot 
 
 ## Follow up on a chat
 
-Choose **Dogear** at the top of the sidebar, under **Settings → Sidebar → Sidebar view**, or in the Command Center. Choose **« Back** to return to the default sidebar. Your first inbox includes older top-level chats that you’ve already read.
+Choose **Dogear** at the top of the sidebar, under **Settings → Sidebar → Sidebar view**, or in the Command Center. Use the double up chevron at the top right to return to the default sidebar. Your first inbox includes older top-level chats that you’ve already read.
 
 Hover over a chat action on desktop to see what it does. On a phone, tap the ellipsis beside the chat. For chats on the installation host, you can also use the Dogear pill above the composer.
 
@@ -14,9 +14,9 @@ Hover over a chat action on desktop to see what it does. On a phone, tap the ell
 
 Open **Display** at the top right. Use Paseo’s search above the sidebar to find a chat.
 
-- **By project** groups each tab’s chats under collapsible project names. Chats without a project appear under **No project**. Choose **No grouping** for a flat list.
+- **By workspace** is the default. Select a workspace heading to collapse or expand its chats. Choose **By project** to group related workspaces together, with unassigned chats under **No project**. Choose **No grouping** for a flat list.
 - **Queue order** puts the newest requests and returning chats first. Reading and renaming leave them in place. **Recent activity** uses the latest activity time. Both prioritize approvals and errors, and show **Later** by earliest return time.
-- **Manual order** puts new, unranked chats first. Drag a grip on desktop or click it for **Move to top**, **Move up** and **Move down**. On phones, use the chat’s ellipsis. Moves stay within the current project when grouped.
+- **Manual order** puts new, unranked chats first. On desktop, drag a chat row or focus it and press `Alt+↑` or `Alt+↓`. On phones, tap the ellipsis for **Move to top**, **Move up** and **Move down**. Moves stay within the current group.
 - Filter by host or include subagents whose parent is still in the same workspace. Chats started from another workspace or host and chats with archived parents appear by default.
 
 ## Devices and data
