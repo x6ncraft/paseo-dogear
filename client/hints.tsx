@@ -82,12 +82,12 @@ export function SidebarFrame({
               maxWidth: "92%",
               width: tip.detail ? 230 : undefined,
               paddingVertical: tip.detail ? 9 : 6,
-              paddingHorizontal: 11,
+              paddingHorizontal: 9,
               backgroundColor: ui.c.surface0,
               borderColor: ui.c.border,
-              borderWidth: 1,
-              borderRadius: 9,
-              gap: 3,
+              borderWidth: 0.5,
+              borderRadius: 7,
+              gap: 1,
             }}
           >
             <Text style={[ui.small, { color: ui.c.foreground, fontWeight: "600" }]}>

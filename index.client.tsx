@@ -1,13 +1,12 @@
 import { useSyncExternalStore } from "react";
 import { Text, View } from "react-native";
 import {
-  useAgents,
   type PluginClientContext,
   type PluginSidebarItemProps,
   type PluginSidebarViewProps,
 } from "@getpaseo/plugin/client";
 import { SidebarRow } from "@getpaseo/plugin/client/ui";
-import { useBoard, visible } from "./client/data";
+import { useBoard, useLanes } from "./client/data";
 import { mark } from "./client/brand";
 import { Queue } from "./client/queue";
 import { ReviewPill } from "./client/pill";
@@ -22,7 +21,7 @@ export default function register(client: PluginClientContext) {
   const isOpen = () => controller.isActive(id);
   function Launcher({ theme }: PluginSidebarItemProps) {
     const b = useBoard();
-    const pending = useAgents({ where: (a) => visible(a) && b.lane(a) === "inbox" });
+    const { pending } = useLanes(b);
     const c = theme.colors;
     return (
       <SidebarRow
@@ -41,7 +40,7 @@ export default function register(client: PluginClientContext) {
             <Text
               style={{ fontWeight: "600", color: c.foreground, fontSize: theme.fontSize?.sm ?? 12 }}
             >
-              {b.unavailable ? "!" : b.loading ? "…" : pending.length}
+              {b.unavailable ? "!" : b.loading ? "…" : pending}
             </Text>
           </View>
         }
@@ -60,7 +59,7 @@ export default function register(client: PluginClientContext) {
       id,
       title,
       description: zh
-        ? "在一个侧栏里查看多台主机的会话。点开回复，待办还在。"
+        ? "汇总多台主机的会话。点开回复仍留在待处理，可稍后处理或标为完成。"
         : "A multi-host inbox for agent chats. Reading keeps your place.",
       Component: Sidebar,
     }),
@@ -76,23 +75,43 @@ export default function register(client: PluginClientContext) {
         "session",
         "chat",
         "workspace",
+        "project",
         "multi-host",
         "follow up",
         "review",
         "unread",
         "snooze",
         "todo",
+        "pending",
+        "later",
+        "bookmark",
+        "sort",
+        "zhejiao",
         "折角",
         "侧栏",
         "会话",
+        "对话",
+        "回复",
         "工作区",
+        "项目",
         "多主机",
+        "跨主机",
         "收件箱",
-        "未读",
-        "已读",
+        "队列",
+        "待处理",
         "待办",
         "跟进",
+        "未读",
+        "已读",
         "稍后",
+        "稍后处理",
+        "延后",
+        "搁置",
+        "提醒",
+        "书签",
+        "已完成",
+        "排序",
+        "置顶",
       ],
       icon: mark,
       onSelect: toggle,

@@ -1,20 +1,15 @@
 import { useState } from "react";
 import { ActivityIndicator, Pressable, Text, View } from "react-native";
-import {
-  useAgents,
-  useWorkspaces,
-  useSettings,
-  type PluginSidebarViewProps,
-} from "@getpaseo/plugin/client";
-import { Icon, Modal, ScrollView, useToast } from "@getpaseo/plugin/client/ui";
+import type { PluginSidebarViewProps } from "@getpaseo/plugin/client";
+import { Icon, ScrollView } from "@getpaseo/plugin/client/ui";
 import { lanes, type Lane } from "../shared/state";
-import { useBoard, visible, urgent, type Agent } from "./data";
+import { useBoard, useListing } from "./data";
 import { Action, Choice, glyphs, palette } from "./controls";
-import { mark, restingMark, receipt, restingReceipt } from "./brand";
+import { mark, restingMark } from "./brand";
 import { useHints, SidebarFrame } from "./hints";
 import { when } from "./i18n";
-import { workspaceVisibility } from "../shared/board";
-import { Folder, type RowData } from "./rows";
+import { Section } from "./rows";
+import { DisplayMenu } from "./menu";
 
 export function Queue({
   active,
@@ -28,58 +23,14 @@ export function Queue({
   const b = useBoard(),
     { t } = b;
   const [lane, setLane] = useState<Lane>("inbox");
-  const visibility = useSettings(workspaceVisibility);
-  const toast = useToast();
-  const hideEmpty = visibility.status === "ready" ? visibility.values[lane] : true;
-  async function toggleEmpty() {
-    if (visibility.status !== "ready" || visibility.saving) return;
-    const ok = await visibility.save(
-      { ...visibility.values, [lane]: !hideEmpty },
-      visibility.revision,
-    );
-    if (!ok) {
-      toast.error(t("viewError"));
-      await visibility.reload();
-    }
-  }
-  const [host, setHost] = useState("");
-  const [helpers, showHelpers] = useState(false);
-  const [filters, showFilters] = useState(false);
+  const view = useListing(b, lane);
+  const { options, grouped, groups, list } = view;
+  const { host, helpers } = options;
+  const [width, resize] = useState(320);
+  const narrow = width < 25 * (ui.small.fontSize ?? 11);
+  const ctx = { ui, b, lane, list, narrow, active, navigation, manual: options.sort === "manual" };
+  const [display, showDisplay] = useState(false);
   const hints = useHints();
-  const [expanded, expand] = useState<Record<string, boolean>>({});
-  const workspaces = useWorkspaces({
-    hosts: host ? [host] : undefined,
-    where: (w) => !w.background && !w.archivingAt,
-    orderBy: (a, b) =>
-      (b.pinnedAt ?? "").localeCompare(a.pinnedAt ?? "") ||
-      (b.lastPromptAt ?? "").localeCompare(a.lastPromptAt ?? ""),
-  });
-  const keys = new Set(workspaces.map((w) => w.key));
-  const where = (a: Agent) => visible(a, helpers) && keys.has(a.workspace.key);
-  const grouped = useAgents({
-    where,
-    groupBy: (a) => b.lane(a),
-    orderBy: (a, z) =>
-      Number(urgent(z)) - Number(urgent(a)) ||
-      (b.lane(a) === "later" && b.lane(z) === "later"
-        ? b.deadline(a.ref) - b.deadline(z.ref)
-        : z.lastActivityAt.localeCompare(a.lastActivityAt)),
-  });
-  // Join the active tab's ordered refs to workspaces by their cross-host keys.
-  const list = grouped.find((g) => g.key === lane)?.items ?? [];
-  const ranks = new Map(list.map((ref, i) => [ref.key, i]));
-  const byFolder = useAgents({
-    where: (a) => ranks.has(a.ref.key),
-    groupBy: (a) => a.workspace.key,
-    orderBy: (a, b) => (ranks.get(a.ref.key) ?? 0) - (ranks.get(b.ref.key) ?? 0),
-  });
-  const approvals = useAgents({
-    where: (a) => ranks.has(a.ref.key) && a.attentionReason === "permission",
-  });
-  const blocked = new Set(approvals.map((r) => r.key));
-  const folders = new Map(byFolder.map((g) => [g.key, g.items]));
-  const tree = hideEmpty ? workspaces.filter((w) => folders.has(w.key)) : workspaces;
-  const ctx = { ui, b, active, navigation };
   const trouble = b.unavailable || b.failed;
   const disconnected = b.hosts.filter(
     (h) => h.status !== "online" && (!host || host === h.serverId),
@@ -94,73 +45,10 @@ export function Queue({
     !b.loading;
   const hasOtherWork = grouped.some((g) => g.key === "running" || g.key === "later");
   const hasFinished = grouped.some((g) => g.key === "done");
-  const chooseLane = (key: Lane) => {
-    setLane(key);
-    showFilters(false);
-  };
-  const options = filters ? (
-    <View style={{ padding: 5, gap: 2 }}>
-      <Text style={[ui.small, { paddingHorizontal: 8, paddingTop: 3, fontWeight: "600" }]}>
-        {t(lane)}
-      </Text>
-      {visibility.status === "ready" ? (
-        <Choice
-          ui={ui}
-          toggle
-          selected={hideEmpty}
-          disabled={visibility.saving}
-          icon="Folders"
-          text={t("hideEmpty")}
-          onPress={() => void toggleEmpty()}
-        />
-      ) : visibility.status === "loading" ? (
-        <ActivityIndicator color={c.foregroundMuted} />
-      ) : (
-        <Choice
-          ui={ui}
-          icon="RefreshCw"
-          text={t("retry")}
-          onPress={() => void visibility.reload()}
-        />
-      )}
-      <Choice
-        ui={ui}
-        toggle
-        text={t("helpers")}
-        icon="GitFork"
-        selected={helpers}
-        onPress={() => showHelpers(!helpers)}
-      />
-      <View style={{ height: 1, backgroundColor: c.border, marginVertical: 3 }} />
-      <Choice
-        ui={ui}
-        text={t("allHosts")}
-        icon="Layers"
-        selected={!host}
-        onPress={() => {
-          setHost("");
-          showFilters(false);
-        }}
-      />
-      {b.hosts.map((h) => (
-        <Choice
-          key={h.serverId}
-          ui={ui}
-          text={h.label}
-          icon="Monitor"
-          detail={h.status === "online" ? undefined : t("offline")}
-          selected={host === h.serverId}
-          onPress={() => {
-            setHost(h.serverId);
-            showFilters(false);
-          }}
-        />
-      ))}
-    </View>
-  ) : null;
   return (
     <SidebarFrame hints={hints} ui={ui}>
       <View
+        onLayout={(e) => resize(e.nativeEvent.layout.width)}
         style={{
           flexDirection: "row",
           alignItems: "center",
@@ -186,11 +74,11 @@ export function Queue({
         </Text>
         <Action
           ui={ui}
-          label={t("filters")}
-          hint={{ title: t("filterHint") }}
-          icon="ListFilter"
-          selected={filters || !!host || helpers}
-          onPress={() => showFilters(!filters)}
+          label={t("display")}
+          hint={{ title: t("displayHint") }}
+          icon="Settings2"
+          selected={display || !!host || helpers}
+          onPress={() => showDisplay(!display)}
         />
         <Action
           ui={ui}
@@ -219,14 +107,14 @@ export function Queue({
               accessibilityRole="tab"
               accessibilityState={{ selected }}
               accessibilityLabel={t(k) + " · " + count}
-              onPress={() => chooseLane(k)}
+              onPress={() => setLane(k)}
               style={({ pressed }) => ({
                 alignItems: "center",
                 gap: 3,
                 flex: 1,
                 paddingVertical: 7,
                 borderBottomWidth: 2,
-                backgroundColor: pressed ? c.surface1 : "transparent",
+                backgroundColor: pressed ? ui.rowPressed : "transparent",
                 borderBottomColor: selected ? c.foreground : "transparent",
               })}
             >
@@ -250,29 +138,13 @@ export function Queue({
           );
         })}
       </View>
-      {filters ? (
-        ui.compact ? (
-          <Modal open title={t("filters")} onOpenChange={showFilters}>
-            <Modal.Content contentContainerStyle={{ padding: 10 }}>{options}</Modal.Content>
-          </Modal>
-        ) : (
-          <ScrollView
-            style={{
-              maxHeight: "52%",
-              flexGrow: 0,
-              backgroundColor: c.surface0,
-              borderRadius: 9,
-              marginVertical: 4,
-              borderColor: c.border,
-              borderWidth: 1,
-            }}
-          >
-            {options}
-          </ScrollView>
-        )
-      ) : null}
-      {host && !filters ? (
-        <Choice ui={ui} text={b.hostName(host)} icon="X" onPress={() => setHost("")} />
+      {host ? (
+        <Choice
+          ui={ui}
+          text={b.hostName(host)}
+          icon="X"
+          onPress={() => void view.change({ host: "" })}
+        />
       ) : null}
       {disconnected.map((h) => (
         <Text
@@ -302,30 +174,17 @@ export function Queue({
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={{ paddingTop: 6, paddingBottom: 20 }}
         >
-          {tree.map((r) => {
-            const rows: RowData[] = (folders.get(r.key) ?? []).map((ref) => ({
-              ref,
-              lane,
-              approval: blocked.has(ref.key),
-            }));
-            const key = lane + "/" + r.key;
-            const open = rows.length > 0 && (expanded[key] ?? true);
-            return (
-              <Folder
-                key={key}
-                ctx={ctx}
-                reference={r}
-                rows={rows}
-                expanded={open}
-                toggle={() => {
-                  if (rows.length) expand((prev) => ({ ...prev, [key]: !open }));
-                }}
-              />
-            );
-          })}
-          {tree.length === 0 ? (
+          {Array.from(groups, ([key, g]) => (
+            <Section
+              key={lane + ":" + options.grouping + ":" + key}
+              ctx={ctx}
+              grouped={options.grouping === "byProject"}
+              {...g}
+            />
+          ))}
+          {groups.size === 0 ? (
             <View style={{ alignItems: "center", gap: 9, paddingTop: 40 }}>
-              {cleanInbox ? (
+              {cleanInbox && hasFinished && !hasOtherWork ? (
                 <Icon icon={restingMark} size={42} color={c.foregroundMuted} />
               ) : (
                 <Icon name={glyphs[lane]} color={c.foregroundMuted} size={23} />
@@ -353,18 +212,24 @@ export function Queue({
             alignSelf: "center",
             width: "100%",
             maxWidth: 350,
-            backgroundColor: c.surface0,
-            borderRadius: 10,
-            borderWidth: 1,
-            borderColor: c.border,
+            backgroundColor: ui.rowHover,
+            borderRadius: 7,
             marginVertical: 6,
-            paddingLeft: 10,
+            paddingLeft: 8,
             paddingRight: 4,
-            paddingVertical: 4,
+            paddingVertical: 3,
           }}
         >
           <Icon
-            icon={b.undo.move === "done" ? restingReceipt : receipt}
+            icon={
+              glyphs[
+                typeof b.undo.move === "number"
+                  ? "later"
+                  : b.undo.move === "done"
+                    ? "done"
+                    : "inbox"
+              ]
+            }
             size={21}
             color={c.foreground}
           />
@@ -394,7 +259,7 @@ export function Queue({
               flexDirection: "row",
               alignItems: "center",
               gap: 4,
-              backgroundColor: pressed ? c.surface2 : c.surface1,
+              backgroundColor: pressed ? ui.rowPressed : "transparent",
             })}
           >
             <Icon name="Undo2" size={13} color={c.foreground} />
@@ -402,6 +267,7 @@ export function Queue({
           </Pressable>
         </View>
       ) : null}
+      {display && <DisplayMenu ui={ui} b={b} view={view} close={() => showDisplay(false)} />}
     </SidebarFrame>
   );
 }

@@ -1,6 +1,8 @@
 import {
   getPaseoClient,
   useAgents,
+  useWorkspaces,
+  type WorkspaceRef,
   useHosts,
   useSettings,
   type AgentRef,
@@ -9,7 +11,7 @@ import { useToast } from "@getpaseo/plugin/client/ui";
 import type { PluginAgentSnapshot } from "@getpaseo/plugin";
 import { useQueries } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
-import { board } from "../shared/board";
+import { board, display, type Display } from "../shared/board";
 import {
   agentKey,
   apply,
@@ -22,13 +24,10 @@ import {
   type Items,
   type Lane,
 } from "../shared/state";
+import { compareChats, queuedAt, visible, reorder } from "../shared/order";
 import { useWords } from "./i18n";
 
 export type Agent = PluginAgentSnapshot;
-export const visible = (a: Agent, children = false) =>
-  !a.background && (children || (!a.parentAgent && !a.parentAgentId));
-export const urgent = (a: Agent) => a.attentionReason === "permission" || isError(a);
-export { agentKey };
 
 // UI snapshots lack lastUserMessageAt. Keep just that timestamp and actionable flags in the cache.
 // Never read the transcript or compare a read-dependent update timestamp with a decision.
@@ -133,9 +132,38 @@ export function useBoard() {
     void settings.reload();
     for (const q of snapshots) void q.refetch();
   };
+  const order = settings.status === "ready" ? settings.values.order : [];
+  async function saveOrder(
+    list: readonly AgentRef[],
+    group: readonly AgentRef[],
+    from: number,
+    to: number,
+  ) {
+    if (settings.status !== "ready" || settings.saving) return false;
+    const next = reorder(
+      order,
+      list.map((a) => a.key),
+      group.map((a) => a.key),
+      from,
+      to,
+    );
+    if (next === order) return false;
+    const ok = await settings.save({ ...settings.values, order: [...next] }, settings.revision);
+    if (!ok) {
+      toast.error(t("writeError"));
+      await settings.reload();
+    }
+    return ok;
+  }
+  function entered(a: Agent) {
+    return queuedAt(a.createdAt, stamp(a.ref, true)?.prompt, items[agentKey(a.ref)], now);
+  }
   async function commit(changes: Change[], move: Move | null): Promise<boolean> {
     if (settings.status !== "ready" || settings.saving || !changes.length) return false;
-    const ok = await settings.save({ items: apply(items, changes) }, settings.revision);
+    const ok = await settings.save(
+      { ...settings.values, items: apply(items, changes) },
+      settings.revision,
+    );
     if (!ok) {
       toast.error(t("writeError"));
       await settings.reload();
@@ -181,7 +209,9 @@ export function useBoard() {
   return {
     t,
     hosts,
-    items,
+    order,
+    saveOrder,
+    entered,
     now,
     lane,
     deadline,
@@ -205,3 +235,82 @@ export function useBoard() {
   };
 }
 export type Board = ReturnType<typeof useBoard>;
+
+const defaults = display.schema.parse({});
+export function useVisibility() {
+  const settings = useSettings(display);
+  const options = settings.status === "ready" ? settings.values : defaults;
+  const toast = useToast(),
+    t = useWords();
+  const groups = useAgents({ groupBy: (a) => a.workspace.key });
+  const workspaceOf = new Map<string, string>();
+  for (const g of groups) for (const ref of g.items) workspaceOf.set(ref.key, g.key);
+  async function change(patch: Partial<Display>) {
+    if (settings.status !== "ready" || settings.saving) return;
+    if (!(await settings.save({ ...options, ...patch }, settings.revision))) {
+      toast.error(t("viewError"));
+      await settings.reload();
+    }
+  }
+  return {
+    workspaceOf,
+    options,
+    change,
+    ready: settings.status === "ready" && !settings.saving,
+    includes: (a: Agent) => visible(a, workspaceOf, options.helpers),
+  };
+}
+
+// Use the same projection for the launcher and the view, including filtered hosts
+// and background/archiving workspaces. A group is represented by its first workspace.
+export function useLanes(b: Board) {
+  const view = useVisibility();
+  const { options } = view;
+  const projects = useWorkspaces({
+    hosts: options.host ? [options.host] : undefined,
+    where: (w) => !w.background && !w.archivingAt,
+    groupBy: (w) => w.project?.key ?? "",
+  });
+  const workspaces = new Map<string, { ref: WorkspaceRef; project: string }>();
+  for (const p of projects)
+    for (const ref of p.items) workspaces.set(ref.key, { ref, project: p.key });
+  const grouped = useAgents({
+    where: (a) => workspaces.has(a.workspace.key) && view.includes(a),
+    groupBy: b.lane,
+  });
+  return {
+    ...view,
+    workspaces,
+    grouped,
+    pending: grouped.find((g) => g.key === "inbox")?.items.length ?? 0,
+  };
+}
+
+export function useListing(b: Board, lane: Lane) {
+  const view = useLanes(b);
+  const { options, workspaceOf, workspaces, grouped } = view;
+  const inLane = new Set(grouped.find((g) => g.key === lane)?.items.map((r) => r.key));
+  const ranks = new Map(b.order.map((key, i) => [key, i]));
+  const list = useAgents({
+    where: (a) => inLane.has(a.ref.key),
+    orderBy: compareChats<Agent>(
+      options.sort,
+      ranks,
+      lane === "later",
+      (a) => b.deadline(a.ref),
+      b.entered,
+    ),
+  });
+  const groups = new Map<string, { workspace: WorkspaceRef; rows: AgentRef[] }>();
+  for (const r of list) {
+    const ws = workspaces.get(workspaceOf.get(r.key)!)!;
+    const key = options.grouping === "byProject" ? ws.project : "all";
+    let g = groups.get(key);
+    if (!g) {
+      g = { workspace: ws.ref, rows: [] };
+      groups.set(key, g);
+    }
+    g.rows.push(r);
+  }
+  return { ...view, groups, list };
+}

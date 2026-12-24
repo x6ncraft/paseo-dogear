@@ -7,13 +7,14 @@ import {
 import { ComposerPill, ScrollView } from "@getpaseo/plugin/client/ui";
 import { Decisions } from "./menu";
 import { palette, glyphs } from "./controls";
-import { useBoard, visible } from "./data";
+import { useBoard, useVisibility } from "./data";
 import { when } from "./i18n";
 
 export function ReviewPill({ agentId, openPopover }: PluginComposerPillItemProps) {
   const a = useAgent(agentId);
   const b = useBoard();
-  if (!a || !visible(a) || b.unavailable) return null;
+  const { includes } = useVisibility();
+  if (!a || !includes(a) || b.unavailable) return null;
   const lane = b.lane(a);
   if (lane === "running" || a.attentionReason === "permission") return null;
   return (

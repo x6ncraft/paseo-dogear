@@ -1,21 +1,30 @@
-Dogear gives you one sidebar inbox for agent chats and workspaces across connected Paseo hosts. Opening a reply leaves it in **Inbox**. If you get pulled away, you can find it there even after the unread dot disappears.
+You open an agent reply and get interrupted. When you come back, the unread dot is gone. **Dogear** keeps the chat in **Inbox** across connected Paseo hosts until you fold it for later or mark the request done.
 
 ## Follow up on a chat
 
-Choose **Dogear** in the sidebar or in **Settings → Sidebar → Sidebar view**. Choose **« Back** to return to Paseo’s native sidebar. Hover over a chat action on desktop. On a phone, tap the ellipsis beside a chat for a menu with explanations. The inbox starts with all available top-level chats awaiting a decision, including older read chats.
+Choose **Dogear** at the top of the sidebar, under **Settings → Sidebar → Sidebar view**, or in the Command Center. Choose **« Back** to return to the default sidebar. Your first inbox includes older top-level chats that you’ve already read.
 
-- **Active** shows work in progress. When an agent answers a new request, its chat returns to **Inbox**.
-- **Fold for later** puts a chat in **Later** until the time you choose. It returns while the sidebar is open or the next time you open it. A permission request brings it back early.
-- **Mark done** checks off the current request. You can undo the action, move the chat back from **Done**, or ask a follow-up.
+Hover over a chat action on desktop to see what it does. On a phone, tap the ellipsis beside the chat. For chats on the installation host, you can also use the Dogear pill above the composer.
 
-Each tab groups its chats by workspace. Select a workspace row to expand or collapse it. Use **… → Open workspace** to go there. In **Inbox**, that same menu lets you act on pending chats together, skipping approval requests.
+- **Fold for later** moves a chat to **Later** until your chosen time. It returns to **Inbox** while the sidebar is open or when you next open it. A permission request brings it back early.
+- **Mark done** completes the current turn and preserves Paseo’s read state. Ask a follow-up and the chat moves to **Active** while the agent runs, then back to **Inbox** when it answers.
+- **Move to Inbox** brings a chat back from **Later** or **Done**. The sidebar offers **Undo** for eight seconds after a change.
 
-Under **Filters**, turn off **Hide empty workspaces** to see workspaces with no chats in the current tab. Each device remembers your choice separately for all four tabs. You can also filter by host or include subagents. Use Paseo’s search to find a chat.
+## Display
 
-## Setup and data
+Open **Display** at the top right. Use Paseo’s search above the sidebar to find a chat.
 
-Use Paseo 0.22.4 or later on the client and daemon. Install on one host your devices share. Authorized clients connected to that installation share decisions. Independent installations keep separate lists. No extra accounts, tokens or external programs are needed.
+- **By project** groups each tab’s chats under collapsible project names. Chats without a project appear under **No project**. Choose **No grouping** for a flat list.
+- **Queue order** puts the newest requests and returning chats first. Reading and renaming leave them in place. **Recent activity** uses the latest activity time. Both prioritize approvals and errors, and show **Later** by earliest return time.
+- **Manual order** puts new, unranked chats first. Drag a grip on desktop or click it for **Move to top**, **Move up** and **Move down**. On phones, use the chat’s ellipsis. Moves stay within the current project when grouped.
+- Filter by host or include subagents whose parent is still in the same workspace. Chats started from another workspace or host and chats with archived parents appear by default.
 
-Dogear reads agent and workspace summaries, host labels, status and the latest user prompt time. It saves host and agent IDs, the prompt time, an optional snooze deadline and an error flag in the installation host’s plugin settings. It does not request transcripts, send prompts, contact external services, approve actions or archive chats.
+## Devices and data
 
-Return times follow the device’s local clock. Automated turns with no new question usually keep your previous decision. Offline hosts or incomplete data can limit the list.
+Use Paseo 0.22.4 or later on the client and daemon. Devices connected to the same trusted Dogear installation share decisions and manual order. Separate installations maintain separate records. Offline hosts can leave chats missing or out of date.
+
+Return times use your device’s local clock. Automated runs with no new question keep the previous decision unless they request permission or produce a new error.
+
+Dogear reads chat, workspace and project summaries, host names, agent status, approval flags and the latest user prompt time. The installation host stores host and chat IDs, prompt timestamps, return times, error flags and the manual order. Each device stores grouping, sorting and filters.
+
+Dogear never reads chat transcripts, connects to outside services, sends messages, grants permissions or archives chats.

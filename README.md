@@ -6,7 +6,7 @@ A dog-ear marks a page you’ve already read and want to return to. Dogear keeps
 
 [中文使用说明](OVERVIEW.zh-CN.md) · [Features and data access](OVERVIEW.md) · [Name and artwork](BRAND.md) · [Paseo sidebar API](https://paseo.sh/docs/plugins/sidebar-views)
 
-![Dogear in English, with a workspace tree and per-tab filters](assets/sidebar.png)
+![Dogear in English, with project groups and the Display menu](assets/sidebar.png)
 
 These previews run Dogear’s sidebar with sample chats, workspace names and host data. Provider icons match Paseo 0.22.4 on desktop.
 
@@ -19,7 +19,7 @@ paseo plugin install "$PWD" --id dogear
 paseo plugin ls dogear
 ```
 
-Paseo loads local plugins directly from their folders. Keep the folder in place. Only allow trusted plugin code in the client. Choose **Dogear** in the sidebar or in **Settings → Sidebar → Sidebar view**. Choose **« Back** to return to the native list. Use Paseo’s search above the sidebar to find a conversation. Hover over a folded page, checkmark or return arrow to see what happens before you click. You can also search for **Toggle Dogear sidebar** in the Command Center.
+Paseo loads local plugins directly from their folders. Keep the folder in place. Only allow trusted plugin code in the client. Choose **Dogear** in the sidebar or in **Settings → Sidebar → Sidebar view**. Choose **« Back** to return to the native list. Use Paseo’s search above the sidebar to find a conversation. Hover over the clock with a folded corner, checkmark or return arrow to see what happens before you click. You can also search for **Toggle Dogear sidebar** in the Command Center.
 
 Connect the same installation host on each device for shared decisions. The queue includes the hosts connected in that app. The extra composer pill only appears on the installing host.
 
@@ -35,9 +35,17 @@ Connect the same installation host on each device for shared decisions. The queu
 | Check off a chat | Done until you reopen it or ask a new question |
 | New prompt after completion | Active during the turn, then Inbox |
 
-Each tab is a workspace tree. Click anywhere on a workspace row to expand or collapse it. Choose **… → Open workspace** to go there. In **Filters**, change **Hide empty workspaces** for the current tab. Visibility is saved per tab on this device. Host selection and subagents narrow or expand the set of chats being counted.
+## Organize the queue
 
-On phones, tap the ellipsis on a chat to see its actions. The workspace menu also lets you act on pending chats together. The sidebar offers **Undo** for eight seconds. Use **Move to Inbox** to bring back a chat later.
+Open **Display** to group chats by project or see one flat list. Click a project header to collapse it. Each row identifies the workspace and includes the host on multi-host setups. Filter by host and opt in to subagents with a live parent in the same workspace. Chats from other workspaces or hosts and those with an archived parent appear by default. The launcher uses the same filters.
+
+**Queue order** uses the latest user prompt time or the time a snooze expired. Reading or renaming leaves the chat in place. **Recent activity** follows the most recent activity. Both show approvals and errors first and sort **Later** by the next deadline.
+
+In **Manual order**, grab the grip on a desktop row to drag it or click for precise moves. On phones use the ellipsis. Moves apply within a project or across the flat list. New unranked chats precede ranked chats.
+
+The sidebar offers **Undo** for eight seconds after a decision. Use **Move to Inbox** to bring a chat back later.
+
+![Fold, mark done and undo](assets/actions.png)
 
 ## Development
 
@@ -50,11 +58,11 @@ npm test
 paseo plugin reload dogear
 ```
 
-For a quick integration check, open a finished chat, leave it, and confirm it stays in Inbox. Choose **Fold for later** and bring it back. Mark it done and ask a new question. Check that completion brings it back. Repeat on a second connected client and verify that bulk actions leave approval requests untouched.
+For a quick integration check, open a finished chat, leave it, and confirm it stays in Inbox. Choose **Fold for later** and bring it back. Mark it done and ask a new question. Check that completion brings it back. Repeat on a second connected client and check that the manual order follows the host while grouping and filters stay on each device. Check that an approval blocks folding or completing a chat.
 
 ### State and failure behavior
 
-A decision belongs to the pair of host and agent IDs and the timestamp of the latest user prompt. Reading or renaming can update activity timestamps, so those are used for sorting and cache refresh only. The app reads summary pages through the Paseo SDK. A failed read keeps unverified work visible. Settings writes use a revision check and undo checks the affected records again.
+A decision belongs to the pair of host and agent IDs and the timestamp of the latest user prompt. Reading or renaming can update activity timestamps, so those are used for sorting and cache refresh only. The app reads summary pages through the Paseo SDK. A failed read keeps unverified work visible. Settings writes check the current revision. Undo verifies the affected records again. The v1 host document defaults missing order arrays to an empty list. Reordering preserves decisions and filtered or offline entries. The original device document now stores display preferences and ignores obsolete per-tab flags.
 
 Snooze deadlines use device time. The queue updates when open and catches up on return. Background jobs that keep the same user prompt retain the previous decision unless they need permission or surface a fresh error. Decisions remain in the host settings until cleared, overwritten or removed with the plugin.
 

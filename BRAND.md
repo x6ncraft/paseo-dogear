@@ -1,19 +1,28 @@
 # Dogear · 折角
 
 **Pick up where you left off.**
-**看过了，还没办完。**
+**被打断的会话，留个折角。**
 
 A folded corner marks a page you’ve seen and mean to come back to. Opening a conversation changes its read state. Only the person following up can say when the work is done.
 
 ## Voice
 
-Name the tool before asking someone to remember its name. Describe it as a multi-host agent inbox for the Paseo sidebar. In Chinese, use “Paseo 多主机会话侧栏”. Keep the wordmark short in the app.
+Name the tool before asking someone to remember its name. Describe it as a multi-host agent inbox for the Paseo sidebar. In Chinese, use “Paseo 多主机会话跟进侧栏” so the follow-up purpose is unmistakable at first glance. Keep the wordmark short in the app (`Dogear` / `Dogear · 折角`).
 
-Use the same verbs in tooltips, the phone menu and confirmation cards. **Fold for later** becomes **Folded for later** with the return time. **Mark done** becomes **Marked done**. **Move to Inbox** becomes **Moved to Inbox**. In Chinese, use **移到「稍后」**, **标为完成** and **移回「待处理」**. Prefix the same label with **已** to confirm the change. The action covers the current request. Reading a reply leaves the decision with you.
+Write Chinese UI copy like a calm, direct tool built by a daily Paseo user—plain spoken verbs, no rhyming slogans, no coy anthropomorphism, and no corner brackets (`「」`) inside action buttons. Keep the four lanes crisp: **待处理**, **进行中**, **稍后** and **已完成**.
+
+Use the exact same verb roots across hover tooltips, the phone sheet, the composer pill and undo cards:
+- **Fold for later** → **Folded for later** (with return time) · Chinese: **稍后处理** → **已设为稍后处理**（附返回时间）
+- **Mark done** → **Marked done** · Chinese: **标为完成** → **已标为完成**
+- **Move to Inbox** → **Moved to Inbox** · Chinese: **放回待处理** → **已放回待处理**
+
+Each decision covers the current turn only. Reading a reply leaves the follow-up choice with you; asking a next question brings the new reply back to Inbox (**待处理**).
 
 ## Artwork
 
-The orange page corner doubles as a floppy ear. Use the [color logo](assets/icon.png) for the listing and the Dogear wordmark. In the [UI marks](client/brand.ts), keep the ear in the silhouette. Action icons, hover hints and the Undo card follow Paseo’s theme. The sleeping pup acknowledges a finished request. Reserve status colors for errors, approvals and connectivity.
+The orange page corner doubles as a floppy ear. Use the [color logo](assets/icon.png) for the store listing. In [client/brand.ts](client/brand.ts), tune the color mark in two optical sizes: a crisp small-scale mark (`15–21px`) for the sidebar header, launcher row and sheet header, and the full-proportion resting pup with a closed eye (`42px`) reserved exclusively for the caught-up empty state.
+
+Keep operational chrome quiet and native to Paseo’s theme: use the monochrome round-clock folded page (`16px` desktop / `19px` mobile) for **Fold for later** (**稍后处理**), and pair the Undo confirmation bar with the target lane’s monochrome status glyph (`CircleCheck`, `Clock3` or `Inbox`) rather than repeating the puppy mark. Reserve status colors strictly for errors, approvals and connectivity.
 
 <details>
 <summary>Original icon prompt · built-in ImageGen</summary>

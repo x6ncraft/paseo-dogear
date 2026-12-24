@@ -27,7 +27,29 @@ export function palette(theme: PluginTheme, compact: boolean) {
     color: c.foregroundMuted,
     lineHeight: sm + 4,
   };
-  return { c, compact, normal, small, hit: compact ? 44 : 27 };
+  const hex = c.surface0.replace("#", "");
+  const rgb =
+    hex.length === 3
+      ? hex
+          .split("")
+          .map((ch) => ch + ch)
+          .join("")
+      : hex;
+  const light =
+    [0.299, 0.587, 0.114].reduce(
+      (sum, w, i) => sum + w * parseInt(rgb.slice(i * 2, i * 2 + 2), 16),
+      0,
+    ) > 128;
+  return {
+    c,
+    compact,
+    normal,
+    small,
+    hit: compact ? 44 : 27,
+    rowHover: light ? "rgba(0,0,0,0.045)" : "rgba(255,255,255,0.06)",
+    rowSelected: light ? "rgba(0,0,0,0.085)" : "rgba(255,255,255,0.11)",
+    rowPressed: light ? "rgba(0,0,0,0.07)" : "rgba(255,255,255,0.09)",
+  };
 }
 export type UI = ReturnType<typeof palette>;
 
@@ -84,15 +106,20 @@ export function Action({
         alignItems: "center",
         justifyContent: "center",
         opacity: disabled ? 0.5 : pressed ? 0.65 : 1,
-        backgroundColor:
-          pressed || hover || selected ? c.surface2 : caption ? c.surface1 : "transparent",
+        backgroundColor: pressed
+          ? ui.rowPressed
+          : selected
+            ? ui.rowSelected
+            : hover
+              ? ui.rowHover
+              : "transparent",
       })}
     >
       <View pointerEvents="none">
         <Icon
           icon={icon}
           color={hover || selected || caption ? c.foreground : c.foregroundMuted}
-          size={ui.compact ? 20 : typeof icon !== "string" ? 18 : 16}
+          size={ui.compact ? 19 : 16}
         />
       </View>
       {caption ? (
@@ -132,7 +159,7 @@ export function Choice({
   return (
     <Pressable
       accessibilityRole={toggle ? "checkbox" : "button"}
-      accessibilityState={toggle ? { checked: selected, disabled } : { disabled }}
+      accessibilityState={toggle ? { checked: selected, disabled } : { disabled, selected }}
       disabled={disabled}
       accessibilityLabel={text}
       accessibilityHint={description ?? detail}
@@ -140,24 +167,24 @@ export function Choice({
       onHoverIn={() => setHover(true)}
       onHoverOut={() => setHover(false)}
       style={({ pressed }) => ({
-        minHeight: ui.compact ? 48 : 32,
+        minHeight: ui.compact ? 46 : 29,
         paddingVertical: description ? 10 : 4,
         borderRadius: 7,
         flexDirection: "row",
         alignItems: "center",
         gap: 8,
         paddingHorizontal: 8,
-        backgroundColor: pressed || hover || selected ? c.surface2 : "transparent",
+        backgroundColor: pressed ? ui.rowPressed : hover ? ui.rowHover : "transparent",
       })}
     >
       <Icon
         icon={icon}
-        size={ui.compact ? 19 : 15}
+        size={ui.compact ? 19 : 16}
         color={selected || description ? c.foreground : c.foregroundMuted}
       />
-      <View style={{ flex: 1, gap: 3 }}>
+      <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
         <Text
-          numberOfLines={ui.compact ? undefined : 1}
+          numberOfLines={ui.compact || toggle ? undefined : 1}
           style={[
             ui.normal,
             {

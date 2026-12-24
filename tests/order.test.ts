@@ -1,0 +1,127 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { compareChats, queuedAt, reorder, visible } from "../shared/order.ts";
+import { agentKey } from "../shared/state.ts";
+function ref(id: string, hostId = "home") {
+  return { id, hostId, key: agentKey({ id, hostId }), kind: "agent" as const };
+}
+const workspace = { ...ref("studio"), kind: "workspace" as const };
+const child = {
+  background: false,
+  hostId: "home",
+  workspace,
+  parentAgent: ref("parent"),
+  parentAgentId: "parent",
+};
+const parents = new Map([[child.parentAgent.key, workspace.key]]);
+test("only a live parent on the same host and workspace hides a child", () => {
+  assert.equal(visible(child, parents, false), false);
+  assert.equal(visible({ ...child, parentAgent: null }, parents, false), false);
+  assert.equal(visible(child, parents, true), true);
+  assert.equal(visible({ ...child, background: true }, parents, true), false);
+});
+test("a child launched into a different workspace or on another host remains visible", () => {
+  assert.ok(visible(child, new Map([[child.parentAgent.key, "another"]]), false));
+  assert.ok(visible({ ...child, parentAgent: ref("parent", "other") }, parents, false));
+});
+test("an archived or absent parent never hides its child", () => {
+  assert.ok(visible(child, new Map(), false));
+  assert.ok(visible({ ...child, parentAgent: null }, new Map(), false));
+});
+const iso = (ms: number) => new Date(ms).toISOString();
+test("queue entry is the prompt or the expired snooze for this turn", () => {
+  const mark = { prompt: iso(30), until: 60, error: false };
+  assert.equal(queuedAt(iso(1), null, undefined, 70), 1);
+  assert.equal(queuedAt(iso(1), mark.prompt, mark, 59), 30);
+  assert.equal(queuedAt(iso(1), mark.prompt, mark, 60), 60);
+  assert.equal(queuedAt(iso(1), iso(44), mark, 61), 44);
+  assert.equal(queuedAt(iso(1), undefined, mark, 61), 1);
+});
+function chat(
+  id: string,
+  entered: number,
+  activity: number,
+  deadline: number,
+  attentionReason: "permission" | "error" | null = null,
+) {
+  return {
+    ref: ref(id),
+    createdAt: iso(1),
+    status: "idle" as const,
+    attentionReason,
+    entered,
+    lastActivityAt: iso(activity),
+    deadline,
+  };
+}
+const a = chat("a", 10, 90, 50),
+  b = chat("b", 20, 10, 40),
+  c = chat("c", 30, 80, 100);
+const urgent = chat("approve", 1, 1, 0, "permission"),
+  broken = chat("broken", 2, 2, 0, "error");
+const ranks = new Map([
+  [a.ref.key, 0],
+  [c.ref.key, 1],
+]);
+const compare = (sort: "queued" | "recent" | "manual", later = false) =>
+  compareChats<typeof a>(
+    sort,
+    ranks,
+    later,
+    (x) => x.deadline,
+    (x) => x.entered,
+  );
+test("read and rename cannot change queue order, recent uses activity, both prioritize urgent work", () => {
+  const initial = [a, b, c, urgent, broken];
+  assert.deepEqual([...initial].sort(compare("queued")), [broken, urgent, c, b, a]);
+  const changed = { ...b, lastActivityAt: iso(450), title: "renamed", updatedAt: iso(450) };
+  assert.deepEqual([changed, a, c].sort(compare("queued")), [c, changed, a]);
+  assert.deepEqual([changed, a, c, urgent, broken].sort(compare("recent")), [
+    broken,
+    urgent,
+    changed,
+    a,
+    c,
+  ]);
+  for (const sort of ["recent", "queued"] as const)
+    assert.deepEqual([a, b, c].sort(compare(sort, true)), [b, a, c]);
+});
+test("manual mode puts new arrivals first, including in Later", () => {
+  for (const later of [true, false])
+    assert.deepEqual([c, b, a].sort(compare("manual", later)), [b, a, c]);
+});
+test("reorder preserves other project slots, hidden rows, offline hosts and inactive lanes", () => {
+  const saved = ["a", "other", "offline", "b", "hidden", "done"];
+  const all = ["new", "a", "other", "b"];
+  const group = ["new", "a", "b"];
+  assert.deepEqual(reorder(saved, all, group, 2, 0), [
+    "b",
+    "new",
+    "other",
+    "offline",
+    "a",
+    "hidden",
+    "done",
+  ]);
+  assert.deepEqual(reorder([], all, group, 0, 2), ["a", "b", "other", "new"]);
+  assert.deepEqual(reorder(saved, all, group, 1, 2), [
+    "new",
+    "b",
+    "other",
+    "offline",
+    "a",
+    "hidden",
+    "done",
+  ]);
+  assert.equal(reorder(saved, all, group, 0, -1), saved);
+  assert.equal(reorder(saved, all, group, 1, 1), saved);
+  assert.deepEqual(reorder(saved, all, all, 2, 0), [
+    "other",
+    "new",
+    "a",
+    "offline",
+    "b",
+    "hidden",
+    "done",
+  ]);
+});

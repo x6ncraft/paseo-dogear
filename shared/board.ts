@@ -6,6 +6,7 @@ export const board = defineSettings({
   version: 1,
   scope: "host",
   schema: z.object({
+    order: z.array(z.string()).default([]),
     items: z
       .record(
         z.string(),
@@ -19,15 +20,16 @@ export const board = defineSettings({
   }),
 });
 
-// Group visibility is a layout preference. Each device can use a different default per tab.
-export const workspaceVisibility = defineSettings({
+// Keep the original device document id. Legacy per-lane booleans are ignored.
+export const display = defineSettings({
   id: "hide-empty",
   version: 1,
   scope: "device",
   schema: z.object({
-    inbox: z.boolean().default(true),
-    running: z.boolean().default(true),
-    later: z.boolean().default(true),
-    done: z.boolean().default(true),
+    grouping: z.enum(["byProject", "noGrouping"]).default("byProject"),
+    sort: z.enum(["queued", "recent", "manual"]).default("queued"),
+    host: z.string().default(""),
+    helpers: z.boolean().default(false),
   }),
 });
+export type Display = z.infer<typeof display.schema>;
