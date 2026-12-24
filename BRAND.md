@@ -1,7 +1,7 @@
 # Dogear · 折角
 
 **Pick up where you left off.**
-**先去忙，这页给你留着。**
+**看过了，还没办完。**
 
 A folded corner marks a page you’ve seen and mean to come back to. Opening a conversation changes its read state. Only the person following up can say when the work is done.
 
@@ -9,11 +9,11 @@ A folded corner marks a page you’ve seen and mean to come back to. Opening a c
 
 Name the tool before asking someone to remember its name. Describe it as a multi-host agent inbox for the Paseo sidebar. In Chinese, use “Paseo 多主机会话侧栏”. Keep the wordmark short in the app.
 
-Let the pup speak when there’s a pause. In the inbox, a sleeping pup can keep someone’s place while work is running or snoozed. Save the feeling of turning the page for a genuinely clear list. Use ordinary verbs on buttons and precise times for snoozes. A permission request always takes priority over the metaphor.
+Use the same verbs in tooltips, the phone menu and confirmation cards. **Fold for later** becomes **Folded for later** with the return time. **Mark done** becomes **Marked done**. **Move to Inbox** becomes **Moved to Inbox**. In Chinese, use **移到「稍后」**, **标为完成** and **移回「待处理」**. Prefix the same label with **已** to confirm the change. The action covers the current request. Reading a reply leaves the decision with you.
 
 ## Artwork
 
-The orange page corner doubles as a floppy ear. Use the [square icon](assets/icon.png) for the plugin listing. The [small UI marks](client/brand.ts) use a larger face for the narrow sidebar and a closed eye at rest. Keep the paper warm ivory, the field deep evergreen, and the fold orange. Let Paseo supply all status colors.
+The orange page corner doubles as a floppy ear. Use the [color logo](assets/icon.png) for the listing and the Dogear wordmark. In the [UI marks](client/brand.ts), keep the ear in the silhouette. Action icons, hover hints and the Undo card follow Paseo’s theme. The sleeping pup acknowledges a finished request. Reserve status colors for errors, approvals and connectivity.
 
 <details>
 <summary>Original icon prompt · built-in ImageGen</summary>

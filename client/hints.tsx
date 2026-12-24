@@ -83,29 +83,19 @@ export function SidebarFrame({
               width: tip.detail ? 230 : undefined,
               paddingVertical: tip.detail ? 9 : 6,
               paddingHorizontal: 11,
-              backgroundColor: "#073F39",
-              borderColor: "#37645C",
+              backgroundColor: ui.c.surface0,
+              borderColor: ui.c.border,
               borderWidth: 1,
-              borderRadius: 10,
+              borderRadius: 9,
               gap: 3,
             }}
           >
-            <Text style={[ui.small, { color: "#FFF7E7", fontWeight: "600", paddingRight: 8 }]}>
+            <Text style={[ui.small, { color: ui.c.foreground, fontWeight: "600" }]}>
               {tip.title}
             </Text>
-            {tip.detail ? <Text style={[ui.small, { color: "#D8EDE6" }]}>{tip.detail}</Text> : null}
-            <View
-              style={{
-                position: "absolute",
-                top: 0,
-                right: 0,
-                width: 10,
-                height: 10,
-                borderTopRightRadius: 9,
-                borderBottomLeftRadius: 8,
-                backgroundColor: "#FF792E",
-              }}
-            />
+            {tip.detail ? (
+              <Text style={[ui.small, { color: ui.c.foregroundMuted }]}>{tip.detail}</Text>
+            ) : null}
           </View>
         ) : null}
       </View>

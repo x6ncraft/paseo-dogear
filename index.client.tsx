@@ -60,7 +60,7 @@ export default function register(client: PluginClientContext) {
       id,
       title,
       description: zh
-        ? "多主机会话收件箱。看过仍待跟进，办完再打勾。"
+        ? "在一个侧栏里查看多台主机的会话。点开回复，待办还在。"
         : "A multi-host inbox for agent chats. Reading keeps your place.",
       Component: Sidebar,
     }),
@@ -68,7 +68,7 @@ export default function register(client: PluginClientContext) {
     client.addCommandCenterItem({
       id: "toggle",
       context: "global",
-      title: zh ? "切换 Dogear 折角侧栏" : "Toggle Dogear sidebar",
+      title: zh ? "切换 Dogear · 折角侧栏" : "Toggle Dogear sidebar",
       keywords: [
         "dogear",
         "agent inbox",

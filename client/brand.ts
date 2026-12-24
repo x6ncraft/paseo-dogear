@@ -18,12 +18,29 @@ function dogear(resting: boolean) {
 export const mark = dogear(false);
 export const restingMark = dogear(true);
 
-// A clock tucked into a page, with the same ear as the wordmark.
-export const foldedClock = {
-  svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M13 2.5H6a3 3 0 0 0-3 3v13a3 3 0 0 0 3 3h12a3 3 0 0 0 3-3V10"/>
-    <path fill="#FF792E" stroke="none" d="M13 1.6 21.8 10h-5.4A3.4 3.4 0 0 1 13 6.6Z"/>
-    <circle cx="10.7" cy="13.5" r="4.8"/>
-    <path d="M10.7 10.8v2.9l1.9 1"/>
-  </svg>`,
-};
+// Monochrome marks for the action buttons and receipts follow the host theme.
+const page =
+  '<path d="M13.4 2.7H6.1a3.4 3.4 0 0 0-3.4 3.4v11.8a3.4 3.4 0 0 0 3.4 3.4h11.8a3.4 3.4 0 0 0 3.4-3.4v-7.4Z"/>';
+const fold =
+  '<path fill="currentColor" stroke="none" d="M12.65 2.1v5.65a3.5 3.5 0 0 0 3.5 3.5h5.65v-1.1L13.7 2.1Z"/>';
+
+function paper(content: string) {
+  return {
+    svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${page}${fold}${content}</svg>`,
+  };
+}
+
+function monoPup(resting: boolean) {
+  const eye = resting
+    ? '<path d="M8.1 9.4q1.4 1.65 2.8 0" stroke-width="1.4"/>'
+    : '<circle cx="9.65" cy="9.5" r="1.1" fill="currentColor" stroke="none"/>';
+  return paper(`${eye}
+    <ellipse cx="5.4" cy="12.6" rx="2.25" ry="1.65" fill="currentColor" stroke="none"/>
+    <path d="M6.8 15.55q1.95 1.05 3.5-1.3" stroke-width="1.35"/>`);
+}
+
+export const receipt = monoPup(false);
+export const restingReceipt = monoPup(true);
+export const foldedClock = paper(`
+  <circle cx="10.1" cy="13.6" r="4.45" stroke-width="1.55"/>
+  <path d="M10.1 11.2v2.55l1.8 1.05" stroke-width="1.45"/>`);

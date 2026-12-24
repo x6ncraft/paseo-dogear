@@ -9,29 +9,21 @@ import {
 } from "@getpaseo/plugin/client";
 import { Icon, ProviderIcon } from "@getpaseo/plugin/client/ui";
 import { isError, type Lane } from "../shared/state";
-import { Action, Choice, glyphs, Snooze, type UI } from "./controls";
+import { Action, Snooze, type UI } from "./controls";
+import { DecisionSheet, Decisions } from "./menu";
 import { foldedClock } from "./brand";
 import { elapsed, when } from "./i18n";
-import type { Board } from "./data";
+import type { Board, Move } from "./data";
 
 export type Context = Pick<PluginSidebarViewProps, "active" | "navigation"> & { ui: UI; b: Board };
 export type RowData = { ref: AgentRef; lane: Lane; approval?: boolean };
 
-export function Chat({
-  row,
-  ctx,
-  nested = false,
-}: {
-  row: RowData;
-  ctx: Context;
-  nested?: boolean;
-}) {
+function Chat({ row, ctx }: { row: RowData; ctx: Context }) {
   const { ref: r, lane } = row;
   const { ui, b, active, navigation } = ctx;
   const { c } = ui;
   const { t } = b;
   const a = useAgent(r);
-  const w = useWorkspace(a?.workspace ?? "");
   const [picker, show] = useState(false);
   const [hover, setHover] = useState(false);
   const [focused, setFocused] = useState(false);
@@ -48,12 +40,7 @@ export function Chat({
       : lane === "later"
         ? when(b.deadline(r), b.now, t)
         : elapsed(a.lastActivityAt, b.now, t);
-  const sub = [
-    nested ? null : w?.title || w?.name,
-    nested ? a.model : b.hosts.length > 1 ? b.hostName(r.hostId) : w?.projectDisplayName,
-  ]
-    .filter(Boolean)
-    .join(" · ");
+  const sub = a.model ?? a.provider;
   const markable = !approval && lane !== "running";
   const reveal = ui.compact || hover || focused || picker || selected;
   return (
@@ -63,18 +50,17 @@ export function Chat({
       onPointerEnter={() => setHover(true)}
       onPointerLeave={() => setHover(false)}
       style={{
-        marginLeft: nested ? 14 : 0,
-        marginVertical: 1,
-        backgroundColor: selected ? c.surface2 : hover || picker ? c.surface1 : "transparent",
-        borderRadius: 9,
+        marginLeft: 4,
+        backgroundColor: hover || picker ? c.surface1 : "transparent",
+        borderRadius: 5,
       }}
     >
       <View
         style={{
           flexDirection: "row",
           alignItems: "center",
-          paddingRight: 4,
-          minHeight: ui.compact ? 58 : 49,
+          paddingRight: 2,
+          minHeight: ui.compact ? 50 : 40,
         }}
       >
         {selected ? (
@@ -82,9 +68,9 @@ export function Chat({
             style={{
               position: "absolute",
               left: 0,
-              height: 21,
-              width: 3,
-              backgroundColor: c.accent,
+              height: 18,
+              width: 2,
+              backgroundColor: c.foregroundMuted,
               borderRadius: 4,
             }}
           />
@@ -95,9 +81,9 @@ export function Chat({
             flexDirection: "row",
             gap: 8,
             alignItems: "center",
-            paddingLeft: 9,
+            paddingLeft: 7,
             paddingRight: 3,
-            paddingVertical: 7,
+            paddingVertical: ui.compact ? 5 : 3,
             opacity: pressed ? 0.65 : 1,
           })}
           accessibilityRole="button"
@@ -117,33 +103,37 @@ export function Chat({
               />
             )}
           </View>
-          <View style={{ flex: 1, gap: 2 }}>
+          <View style={{ flex: 1, minWidth: 0 }}>
             <Text
-              numberOfLines={2}
+              numberOfLines={ui.compact ? 2 : 1}
               style={[ui.normal, { fontWeight: selected || approval || error ? "600" : "500" }]}
             >
               {title}
             </Text>
             <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
-              {nested ? <Icon name={glyphs[lane]} size={11} color={ui.tones[lane]} /> : null}
               <Text numberOfLines={1} style={[ui.small, { flexShrink: 1 }]}>
                 {sub || t(lane)}
               </Text>
-              {reveal || approval || error || lane === "later" ? (
-                <Text numberOfLines={1} style={[ui.small, { color: tone }]}>
-                  {hint}
-                </Text>
-              ) : null}
+              <Text numberOfLines={1} style={[ui.small, { color: tone }]}>
+                {approval || error ? hint : "· " + hint}
+              </Text>
             </View>
           </View>
         </Pressable>
-        {markable && reveal ? (
+        {markable && ui.compact ? (
+          <Action
+            ui={ui}
+            icon="Ellipsis"
+            label={t("actions") + " · " + title}
+            onPress={() => show(true)}
+          />
+        ) : markable && reveal ? (
           <View style={{ flexDirection: "row", alignItems: "center" }}>
             {lane !== "done" ? (
               <Action
                 ui={ui}
                 icon={foldedClock}
-                hint={{ title: t("foldTitle"), detail: t("foldHint") }}
+                hint={{ title: t("snooze"), detail: t("foldHint") }}
                 label={t("snooze") + " · " + title}
                 selected={picker}
                 onPress={() => show(!picker)}
@@ -153,9 +143,8 @@ export function Chat({
               <Action
                 ui={ui}
                 icon="CircleCheck"
-                hint={{ title: t("finishTitle"), detail: t("finishHint") }}
+                hint={{ title: t("doneAction"), detail: t("finishHint") }}
                 label={t("doneAction") + " · " + title}
-                color={c.statusSuccess}
                 disabled={b.saving}
                 onPress={() => void b.move([r], "done")}
               />
@@ -170,11 +159,18 @@ export function Chat({
               />
             )}
           </View>
-        ) : !reveal && !approval && !error && lane !== "later" ? (
-          <Text style={[ui.small, { paddingRight: 5 }]}>{hint}</Text>
         ) : null}
       </View>
-      {picker && markable ? (
+      {picker && markable && ui.compact ? (
+        <DecisionSheet
+          title={title}
+          ui={ui}
+          b={b}
+          lane={lane}
+          close={() => show(false)}
+          move={(target) => b.move([r], target)}
+        />
+      ) : picker && markable ? (
         <Snooze
           ui={ui}
           t={t}
@@ -202,120 +198,119 @@ export function Folder({
   expanded: boolean;
   toggle: () => void;
 }) {
-  const { b, ui, active, navigation } = ctx;
+  const { b, ui, navigation } = ctx;
   const { t } = b;
   const { c } = ui;
   const workspace = useWorkspace(reference);
-  const [mode, setMode] = useState<"menu" | "snooze" | null>(null);
+  const [menu, setMenu] = useState(false);
+  const [hover, setHover] = useState(false);
   if (!workspace) return null;
   const name = workspace.title || workspace.name;
-  const activeWorkspace = active.workspace?.key === reference.key;
-  const count = rows.filter((r) => r.lane === "inbox").length;
+  const count = rows.length;
   const pending = rows.filter((r) => r.lane === "inbox" && !r.approval).map((r) => r.ref);
-  const live = rows.filter((r) => r.lane === "running").length;
+  const actions = {
+    ui,
+    b,
+    lane: "inbox" as const,
+    count: pending.length,
+    close: () => setMenu(false),
+    openWorkspace: () => navigation.openWorkspace(reference),
+    move: (target: Move) => b.move(pending, target),
+  };
+  const guide = ui.compact ? 16 : 12;
   return (
-    <View style={{ marginVertical: 1 }}>
-      <View
-        style={{
-          flexDirection: "row",
-          alignItems: "center",
-          minHeight: ui.compact ? 52 : 45,
-          borderRadius: 8,
-          paddingHorizontal: 2,
-          backgroundColor: activeWorkspace ? c.surface2 : "transparent",
-        }}
-      >
-        <Action
-          ui={ui}
-          small
-          icon={expanded ? "ChevronDown" : "ChevronRight"}
-          label={(expanded ? t("hide") : t("show")) + " · " + name}
-          hint={{ title: expanded ? t("hide") : t("show") }}
-          disabled={!rows.length}
-          onPress={toggle}
-        />
+    <View style={{ marginBottom: expanded ? 5 : 0 }}>
+      <View style={{ flexDirection: "row", alignItems: "center" }}>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={name}
-          onPress={() => navigation.openWorkspace(reference)}
-          style={{ flex: 1, paddingVertical: 6, paddingHorizontal: 3, gap: 1 }}
+          accessibilityHint={count ? t(expanded ? "hide" : "show") : undefined}
+          accessibilityState={{ expanded: count ? expanded : undefined, disabled: !count }}
+          disabled={!count}
+          onHoverIn={() => setHover(true)}
+          onHoverOut={() => setHover(false)}
+          onPress={() => {
+            setMenu(false);
+            toggle();
+          }}
+          style={({ pressed }) => ({
+            flex: 1,
+            minWidth: 0,
+            minHeight: ui.compact ? 44 : 31,
+            flexDirection: "row",
+            alignItems: "center",
+            borderRadius: 5,
+            paddingRight: 5,
+            backgroundColor: pressed || hover ? c.surface1 : "transparent",
+          })}
         >
-          <View style={{ flexDirection: "row", gap: 5, alignItems: "center" }}>
-            <Text numberOfLines={1} style={[ui.normal, { flexShrink: 1, fontWeight: "600" }]}>
+          <View style={{ width: guide * 2, alignItems: "center" }}>
+            <Icon
+              name={!count ? "Folder" : expanded ? "ChevronDown" : "ChevronRight"}
+              size={ui.compact ? 16 : 14}
+              color={hover ? c.foreground : c.foregroundMuted}
+            />
+          </View>
+          <View
+            style={{ flex: 1, minWidth: 0, flexDirection: "row", gap: 4, alignItems: "center" }}
+          >
+            <Text
+              numberOfLines={1}
+              style={[
+                ui.normal,
+                {
+                  flexShrink: 1,
+                  fontWeight: "600",
+                  color: count ? c.foreground : c.foregroundMuted,
+                },
+              ]}
+            >
               {name}
             </Text>
-            {workspace.pinnedAt ? <Icon name="Pin" size={11} color={c.foregroundMuted} /> : null}
+            {workspace.pinnedAt ? <Icon name="Pin" size={10} color={c.foregroundMuted} /> : null}
+            {b.hosts.length > 1 ? (
+              <Text
+                numberOfLines={1}
+                style={[ui.small, { maxWidth: "40%", flexShrink: 2, marginLeft: 3 }]}
+              >
+                {b.hostName(reference.hostId)}
+              </Text>
+            ) : null}
           </View>
-          <Text numberOfLines={1} style={ui.small}>
-            {[workspace.projectDisplayName, b.hostName(reference.hostId)]
-              .filter(Boolean)
-              .join(" · ")}
-          </Text>
+          <Text style={[ui.small, { paddingLeft: 6, fontVariant: ["tabular-nums"] }]}>{count}</Text>
         </Pressable>
-        {live > 0 ? <Icon name="Activity" size={13} color={c.statusSuccess} /> : null}
-        {count > 0 ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={t("review") + " · " + name}
-            onPress={toggle}
+        <Action
+          ui={ui}
+          icon="Ellipsis"
+          hint={{ title: t("workspaceActions") }}
+          label={t("workspaceActions") + " · " + name}
+          selected={menu}
+          onPress={() => setMenu(!menu)}
+        />
+      </View>
+      {menu ? (
+        ui.compact ? (
+          <DecisionSheet title={name} {...actions} />
+        ) : (
+          <View
             style={{
-              marginLeft: 5,
-              paddingHorizontal: 6,
-              paddingVertical: 2,
-              borderRadius: 6,
-              backgroundColor: c.surface1,
+              marginLeft: guide,
+              borderLeftWidth: 1,
+              borderLeftColor: c.border,
+              paddingLeft: 5,
             }}
           >
-            <Text style={[ui.small, { color: c.foreground, fontWeight: "600" }]}>{count}</Text>
-          </Pressable>
-        ) : null}
-        {pending.length > 0 ? (
-          <Action
-            ui={ui}
-            icon="Ellipsis"
-            hint={{ title: t("batchHint") }}
-            label={t("queue") + " · " + name}
-            onPress={() => setMode(mode ? null : "menu")}
-          />
-        ) : null}
-      </View>
-      {mode && pending.length ? (
-        <View
-          style={{ marginHorizontal: 4, backgroundColor: c.surface1, borderRadius: 8, padding: 5 }}
-        >
-          {mode === "menu" ? (
-            <>
-              <Choice
-                ui={ui}
-                text={t("snoozeSet") + " (" + pending.length + ")"}
-                icon="Clock3"
-                onPress={() => setMode("snooze")}
-              />
-              <Choice
-                ui={ui}
-                text={t("finishSet") + " (" + pending.length + ")"}
-                icon="Check"
-                onPress={() => {
-                  setMode(null);
-                  void b.move(pending, "done");
-                }}
-              />
-              <Choice ui={ui} text={t("cancel")} icon="X" onPress={() => setMode(null)} />
-            </>
-          ) : (
-            <Snooze
-              ui={ui}
-              t={t}
-              cancel={() => setMode(null)}
-              pick={(ms) => {
-                setMode(null);
-                void b.move(pending, ms);
-              }}
-            />
-          )}
+            <Decisions {...actions} />
+          </View>
+        )
+      ) : null}
+      {expanded ? (
+        <View style={{ marginLeft: guide, borderLeftWidth: 1, borderLeftColor: c.border }}>
+          {rows.map((row) => (
+            <Chat key={row.ref.key} ctx={ctx} row={row} />
+          ))}
         </View>
       ) : null}
-      {expanded ? rows.map((row) => <Chat key={row.ref.key} ctx={ctx} row={row} nested />) : null}
     </View>
   );
 }

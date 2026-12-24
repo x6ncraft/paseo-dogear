@@ -1,7 +1,7 @@
 {
   "name": "paseo-dogear",
   "private": true,
-  "version": "0.2.1",
+  "version": "0.3.0",
   "files": [
     "paseo-plugin.json",
     "BRAND.md",
@@ -28,7 +28,7 @@
     "zod": "^4.4.3"
   },
   "type": "module",
-  "description": "A multi-host agent inbox for Paseo’s sidebar that keeps read chats pending until you snooze them or mark them done.",
+  "description": "A multi-host agent inbox for Paseo’s sidebar that groups chats by workspace and keeps read replies pending until you fold them for later or mark them done.",
   "license": "MIT",
   "keywords": [
     "paseo",

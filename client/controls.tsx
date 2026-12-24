@@ -15,8 +15,8 @@ export const glyphs: Record<Lane, string> = {
 };
 export function palette(theme: PluginTheme, compact: boolean) {
   const c = theme.colors;
-  const sm = theme.fontSize?.sm ?? 12;
-  const base = theme.fontSize?.base ?? 14;
+  const sm = Math.max(compact ? 13 : 10, theme.fontSize?.sm ?? 12);
+  const base = Math.max(compact ? 16 : 12, theme.fontSize?.base ?? 14);
   const normal: TextStyle = {
     fontSize: Math.max(12, base - 1),
     color: c.foreground,
@@ -27,13 +27,7 @@ export function palette(theme: PluginTheme, compact: boolean) {
     color: c.foregroundMuted,
     lineHeight: sm + 4,
   };
-  const tones: Record<Lane, string> = {
-    inbox: c.accent,
-    running: c.statusSuccess,
-    later: c.statusWarning,
-    done: c.foregroundMuted,
-  };
-  return { c, compact, normal, small, tones, hit: compact ? 36 : 27 };
+  return { c, compact, normal, small, hit: compact ? 44 : 27 };
 }
 export type UI = ReturnType<typeof palette>;
 
@@ -44,10 +38,8 @@ export function Action({
   hint,
   icon,
   onPress,
-  color,
   selected,
   disabled = false,
-  small = false,
 }: {
   ui: UI;
   label: string;
@@ -55,15 +47,12 @@ export function Action({
   hint?: Hint;
   icon: PluginIcon;
   onPress: () => void;
-  color?: string;
   selected?: boolean;
   disabled?: boolean;
-  small?: boolean;
 }) {
   const { c, hit } = ui;
-  const tip = useActionHint(hint);
+  const tip = useActionHint(ui.compact ? undefined : hint);
   const [hover, setHover] = useState(false);
-  const size = small && !ui.compact ? 23 : hit;
   return (
     <Pressable
       accessibilityRole="button"
@@ -86,11 +75,11 @@ export function Action({
         onPress();
       }}
       style={({ pressed }) => ({
-        width: caption ? undefined : size,
+        width: caption ? undefined : hit,
         flexDirection: "row",
         gap: 2,
         paddingHorizontal: caption ? 6 : 0,
-        height: size,
+        height: hit,
         borderRadius: 7,
         alignItems: "center",
         justifyContent: "center",
@@ -102,8 +91,8 @@ export function Action({
       <View pointerEvents="none">
         <Icon
           icon={icon}
-          color={hover || selected || caption ? c.foreground : (color ?? c.foregroundMuted)}
-          size={ui.compact || typeof icon !== "string" ? 17 : 15}
+          color={hover || selected || caption ? c.foreground : c.foregroundMuted}
+          size={ui.compact ? 20 : typeof icon !== "string" ? 18 : 16}
         />
       </View>
       {caption ? (
@@ -120,14 +109,20 @@ export function Choice({
   text,
   icon,
   detail,
+  description,
+  toggle = false,
+  disabled = false,
   onPress,
   selected = false,
   muted = false,
 }: {
   ui: UI;
   text: string;
-  icon: string;
+  icon: PluginIcon;
   detail?: string;
+  description?: string;
+  toggle?: boolean;
+  disabled?: boolean;
   onPress: () => void;
   selected?: boolean;
   muted?: boolean;
@@ -136,13 +131,17 @@ export function Choice({
   const { c } = ui;
   return (
     <Pressable
-      accessibilityRole="button"
+      accessibilityRole={toggle ? "checkbox" : "button"}
+      accessibilityState={toggle ? { checked: selected, disabled } : { disabled }}
+      disabled={disabled}
       accessibilityLabel={text}
+      accessibilityHint={description ?? detail}
       onPress={onPress}
       onHoverIn={() => setHover(true)}
       onHoverOut={() => setHover(false)}
       style={({ pressed }) => ({
-        minHeight: ui.compact ? 42 : 32,
+        minHeight: ui.compact ? 48 : 32,
+        paddingVertical: description ? 10 : 4,
         borderRadius: 7,
         flexDirection: "row",
         alignItems: "center",
@@ -151,19 +150,40 @@ export function Choice({
         backgroundColor: pressed || hover || selected ? c.surface2 : "transparent",
       })}
     >
-      <Icon name={icon} size={14} color={selected ? c.accent : c.foregroundMuted} />
-      <Text
-        numberOfLines={1}
-        style={[ui.normal, { flex: 1, color: muted ? c.foregroundMuted : c.foreground }]}
-      >
-        {text}
-      </Text>
+      <Icon
+        icon={icon}
+        size={ui.compact ? 19 : 15}
+        color={selected || description ? c.foreground : c.foregroundMuted}
+      />
+      <View style={{ flex: 1, gap: 3 }}>
+        <Text
+          numberOfLines={ui.compact ? undefined : 1}
+          style={[
+            ui.normal,
+            {
+              fontWeight: description ? "600" : "400",
+              color: muted ? c.foregroundMuted : c.foreground,
+            },
+          ]}
+        >
+          {text}
+        </Text>
+        {description ? <Text style={ui.small}>{description}</Text> : null}
+      </View>
       {detail ? (
         <Text numberOfLines={1} style={ui.small}>
           {detail}
         </Text>
       ) : null}
-      {selected ? <Icon name="Check" size={13} color={c.accent} /> : null}
+      {toggle ? (
+        <Icon
+          name={selected ? "SquareCheck" : "Square"}
+          size={16}
+          color={selected ? c.foreground : c.foregroundMuted}
+        />
+      ) : selected ? (
+        <Icon name="Check" size={13} color={c.foreground} />
+      ) : null}
     </Pressable>
   );
 }

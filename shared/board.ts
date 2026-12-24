@@ -18,3 +18,16 @@ export const board = defineSettings({
       .default({}),
   }),
 });
+
+// Group visibility is a layout preference. Each device can use a different default per tab.
+export const workspaceVisibility = defineSettings({
+  id: "hide-empty",
+  version: 1,
+  scope: "device",
+  schema: z.object({
+    inbox: z.boolean().default(true),
+    running: z.boolean().default(true),
+    later: z.boolean().default(true),
+    done: z.boolean().default(true),
+  }),
+});

@@ -1,14 +1,14 @@
 {
   "id": "dogear",
   "name": "Dogear · Agent Inbox",
-  "description": "A multi-host agent inbox for Paseo’s sidebar that keeps read chats pending until you snooze them or mark them done.",
+  "description": "A multi-host agent inbox for Paseo’s sidebar that groups chats by workspace and keeps read replies pending until you fold them for later or mark them done.",
   "requirements": {
     "paseo": ">=0.22.4"
   },
   "translations": {
     "zh-CN": {
       "name": "Dogear · 折角",
-      "description": "用 Paseo 多主机会话侧栏跟进各工作区的 Agent 回复，已读会话仍留在待办收件箱，可定时延后或手动标为完成。",
+      "description": "Paseo 多主机会话侧栏。按工作区查看 Agent 回复，已读的会话仍留在「待处理」里。没空先折个角，办完再打勾。",
       "media": [
         "assets/sidebar-zh-CN.png",
         "assets/actions-zh-CN.png"
