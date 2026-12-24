@@ -2,13 +2,13 @@ Dogear gives you one sidebar inbox for agent chats and workspaces across connect
 
 ## Follow up on a chat
 
-Choose **Dogear** in the sidebar or in **Settings → Sidebar → Sidebar view**. Switch back with the panel icon. The inbox starts with all available top-level chats awaiting a decision, including older read chats.
+Choose **Dogear** in the sidebar or in **Settings → Sidebar → Sidebar view**. Choose **« Back** to return to Paseo’s native sidebar. Hover over an action to preview what it does. The inbox starts with all available top-level chats awaiting a decision, including older read chats.
 
 - **Active** shows work in progress. When an agent answers a new request, its chat returns to **Inbox**.
 - **Snooze** puts a chat in **Later** until the time you choose. It returns while the sidebar is open or the next time you open it. A permission request brings it back early.
 - **Mark done** checks off the current request. You can undo the action, move the chat back from **Done**, or ask a follow-up.
 
-Switch to **Workspaces** to expand a project or handle its pending chats together. Bulk actions respect search and host filters and skip running chats and permission requests. Search by chat title, workspace, model or host. The filter menu can include subagents. On the installation host, you can also act just above the chat composer.
+Switch to **Workspaces** to expand a project or handle its pending chats together. Bulk actions respect the host filter and skip running chats and permission requests. Use Paseo’s search above Dogear to find a chat. The filter menu can include subagents. On the installation host, you can also act just above the chat composer.
 
 ## Setup and data
 

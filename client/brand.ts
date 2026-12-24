@@ -17,3 +17,13 @@ function dogear(resting: boolean) {
 
 export const mark = dogear(false);
 export const restingMark = dogear(true);
+
+// A clock tucked into a page, with the same ear as the wordmark.
+export const foldedClock = {
+  svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M13 2.5H6a3 3 0 0 0-3 3v13a3 3 0 0 0 3 3h12a3 3 0 0 0 3-3V10"/>
+    <path fill="#FF792E" stroke="none" d="M13 1.6 21.8 10h-5.4A3.4 3.4 0 0 1 13 6.6Z"/>
+    <circle cx="10.7" cy="13.5" r="4.8"/>
+    <path d="M10.7 10.8v2.9l1.9 1"/>
+  </svg>`,
+};

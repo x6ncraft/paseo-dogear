@@ -2,6 +2,8 @@ import { useState } from "react";
 import { Pressable, Text, View, type TextStyle } from "react-native";
 import { Icon } from "@getpaseo/plugin/client/ui";
 import type { PluginTheme } from "@getpaseo/plugin";
+import type { PluginIcon } from "@getpaseo/plugin/client";
+import { useActionHint, type Hint } from "./hints";
 import { delays, due, type Lane } from "../shared/state";
 import { when, type Words } from "./i18n";
 
@@ -38,6 +40,8 @@ export type UI = ReturnType<typeof palette>;
 export function Action({
   ui,
   label,
+  caption,
+  hint,
   icon,
   onPress,
   color,
@@ -47,7 +51,9 @@ export function Action({
 }: {
   ui: UI;
   label: string;
-  icon: string;
+  caption?: string;
+  hint?: Hint;
+  icon: PluginIcon;
   onPress: () => void;
   color?: string;
   selected?: boolean;
@@ -55,31 +61,56 @@ export function Action({
   small?: boolean;
 }) {
   const { c, hit } = ui;
+  const tip = useActionHint(hint);
   const [hover, setHover] = useState(false);
   const size = small && !ui.compact ? 23 : hit;
   return (
     <Pressable
       accessibilityRole="button"
+      ref={tip.ref}
       accessibilityLabel={label}
+      accessibilityHint={hint?.detail}
+      onFocus={tip.show}
+      onBlur={tip.hide}
       disabled={disabled}
-      onHoverIn={() => setHover(true)}
-      onHoverOut={() => setHover(false)}
-      onPress={onPress}
+      onHoverIn={() => {
+        setHover(true);
+        tip.show();
+      }}
+      onHoverOut={() => {
+        setHover(false);
+        tip.hide();
+      }}
+      onPress={() => {
+        tip.hide();
+        onPress();
+      }}
       style={({ pressed }) => ({
-        width: size,
+        width: caption ? undefined : size,
+        flexDirection: "row",
+        gap: 2,
+        paddingHorizontal: caption ? 6 : 0,
         height: size,
         borderRadius: 7,
         alignItems: "center",
         justifyContent: "center",
         opacity: disabled ? 0.5 : pressed ? 0.65 : 1,
-        backgroundColor: pressed || hover || selected ? c.surface2 : "transparent",
+        backgroundColor:
+          pressed || hover || selected ? c.surface2 : caption ? c.surface1 : "transparent",
       })}
     >
-      <Icon
-        name={icon}
-        color={hover || selected ? c.foreground : (color ?? c.foregroundMuted)}
-        size={ui.compact ? 17 : 15}
-      />
+      <View pointerEvents="none">
+        <Icon
+          icon={icon}
+          color={hover || selected || caption ? c.foreground : (color ?? c.foregroundMuted)}
+          size={ui.compact || typeof icon !== "string" ? 17 : 15}
+        />
+      </View>
+      {caption ? (
+        <Text numberOfLines={1} style={[ui.small, { color: c.foreground, fontWeight: "500" }]}>
+          {caption}
+        </Text>
+      ) : null}
     </Pressable>
   );
 }
@@ -151,6 +182,7 @@ export function Snooze({
   const now = Date.now();
   return (
     <View style={{ padding: 4 }}>
+      <Text style={[ui.small, { paddingHorizontal: 8, paddingVertical: 5 }]}>{t("foldHint")}</Text>
       {delays.map((p) => {
         const time = due(now, p);
         return time > now ? (

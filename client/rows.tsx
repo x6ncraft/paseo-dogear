@@ -10,6 +10,7 @@ import {
 import { Icon, ProviderIcon } from "@getpaseo/plugin/client/ui";
 import { isError, type Lane } from "../shared/state";
 import { Action, Choice, glyphs, Snooze, type UI } from "./controls";
+import { foldedClock } from "./brand";
 import { elapsed, when } from "./i18n";
 import type { Board } from "./data";
 
@@ -33,6 +34,7 @@ export function Chat({
   const w = useWorkspace(a?.workspace ?? "");
   const [picker, show] = useState(false);
   const [hover, setHover] = useState(false);
+  const [focused, setFocused] = useState(false);
   if (!a) return null;
   const selected = active.agent?.key === r.key;
   const approval = a.attentionReason === "permission";
@@ -53,9 +55,11 @@ export function Chat({
     .filter(Boolean)
     .join(" · ");
   const markable = !approval && lane !== "running";
-  const reveal = ui.compact || hover || picker || selected;
+  const reveal = ui.compact || hover || focused || picker || selected;
   return (
     <View
+      onFocus={() => setFocused(true)}
+      onBlur={() => setFocused(false)}
       onPointerEnter={() => setHover(true)}
       onPointerLeave={() => setHover(false)}
       style={{
@@ -138,7 +142,8 @@ export function Chat({
             {lane !== "done" ? (
               <Action
                 ui={ui}
-                icon="Clock3"
+                icon={foldedClock}
+                hint={{ title: t("foldTitle"), detail: t("foldHint") }}
                 label={t("snooze") + " · " + title}
                 selected={picker}
                 onPress={() => show(!picker)}
@@ -147,7 +152,8 @@ export function Chat({
             {lane === "inbox" ? (
               <Action
                 ui={ui}
-                icon="Check"
+                icon="CircleCheck"
+                hint={{ title: t("finishTitle"), detail: t("finishHint") }}
                 label={t("doneAction") + " · " + title}
                 color={c.statusSuccess}
                 disabled={b.saving}
@@ -157,6 +163,7 @@ export function Chat({
               <Action
                 ui={ui}
                 icon="Undo2"
+                hint={{ title: t("reopen"), detail: t("reopenHint") }}
                 label={t("reopen") + " · " + title}
                 disabled={b.saving}
                 onPress={() => void b.move([r], "inbox")}
@@ -223,6 +230,7 @@ export function Folder({
           small
           icon={expanded ? "ChevronDown" : "ChevronRight"}
           label={(expanded ? t("hide") : t("show")) + " · " + name}
+          hint={{ title: expanded ? t("hide") : t("show") }}
           disabled={!rows.length}
           onPress={toggle}
         />
@@ -265,6 +273,7 @@ export function Folder({
           <Action
             ui={ui}
             icon="Ellipsis"
+            hint={{ title: t("batchHint") }}
             label={t("queue") + " · " + name}
             onPress={() => setMode(mode ? null : "menu")}
           />

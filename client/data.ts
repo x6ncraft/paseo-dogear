@@ -201,7 +201,6 @@ export function useBoard() {
       }
       return commit(undo.changes, null);
     },
-    dismiss: () => setUndo(null),
     hostName: (id: string) => hosts.find((h) => h.serverId === id)?.label ?? id,
   };
 }

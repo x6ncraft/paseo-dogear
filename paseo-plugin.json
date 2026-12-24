@@ -10,12 +10,14 @@
       "name": "Dogear · 折角",
       "description": "用 Paseo 多主机会话侧栏跟进各工作区的 Agent 回复，已读会话仍留在待办收件箱，可定时延后或手动标为完成。",
       "media": [
-        "assets/sidebar-zh-CN.png"
+        "assets/sidebar-zh-CN.png",
+        "assets/actions-zh-CN.png"
       ]
     }
   },
   "icon": "assets/icon.png",
   "media": [
-    "assets/sidebar.png"
+    "assets/sidebar.png",
+    "assets/actions.png"
   ]
 }

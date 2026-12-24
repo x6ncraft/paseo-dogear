@@ -1,11 +1,12 @@
 import { useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Pressable, ScrollView, Text, View } from "react-native";
 import { useAgents, useWorkspaces, type PluginSidebarViewProps } from "@getpaseo/plugin/client";
 import { Icon } from "@getpaseo/plugin/client/ui";
 import { lanes, type Lane } from "../shared/state";
 import { useBoard, visible, urgent, type Agent } from "./data";
 import { Action, Choice, glyphs, palette } from "./controls";
 import { mark, restingMark } from "./brand";
+import { useHints, SidebarFrame } from "./hints";
 import { when } from "./i18n";
 import { Chat, Folder, type RowData } from "./rows";
 
@@ -25,35 +26,17 @@ export function Queue({
   const [host, setHost] = useState("");
   const [helpers, showHelpers] = useState(false);
   const [filters, showFilters] = useState(false);
-  const [searching, search] = useState(false);
-  const [q, change] = useState("");
+  const hints = useHints();
   const [expanded, expand] = useState<Record<string, boolean>>({});
-  const text = q.toLowerCase().trim();
-  const hostFilter = host ? [host] : undefined;
   const workspaces = useWorkspaces({
-    hosts: hostFilter,
+    hosts: host ? [host] : undefined,
     where: (w) => !w.background && !w.archivingAt,
     orderBy: (a, b) =>
       (b.pinnedAt ?? "").localeCompare(a.pinnedAt ?? "") ||
       (b.lastPromptAt ?? "").localeCompare(a.lastPromptAt ?? ""),
   });
   const keys = new Set(workspaces.map((w) => w.key));
-  const matchWorkspace = useWorkspaces({
-    hosts: hostFilter,
-    where: (w) =>
-      !text ||
-      [w.title, w.name, w.projectDisplayName, b.hostName(w.hostId)]
-        .join(" ")
-        .toLowerCase()
-        .includes(text),
-  });
-  const matched = new Set(matchWorkspace.map((w) => w.key));
-  const where = (a: Agent) =>
-    visible(a, helpers) &&
-    keys.has(a.workspace.key) &&
-    (!text ||
-      matched.has(a.workspace.key) ||
-      [a.title, a.provider, a.model].join(" ").toLowerCase().includes(text));
+  const where = (a: Agent) => visible(a, helpers) && keys.has(a.workspace.key);
   const grouped = useAgents({
     where,
     groupBy: (a) => b.lane(a),
@@ -74,18 +57,15 @@ export function Queue({
   for (const group of grouped)
     for (const ref of group.items) phases.set(ref.key, group.key as Lane);
   const folders = new Map(byFolder.map((g) => [g.key, g.items]));
-  const rows = workspaces.filter((w) => matched.has(w.key) || folders.has(w.key));
   const list = grouped.find((g) => g.key === lane)?.items ?? [];
   const ctx = { ui, b, active, navigation };
   const trouble = b.unavailable || b.failed;
   const disconnected = b.hosts.filter(
     (h) => h.status !== "online" && (!host || host === h.serverId),
   );
-  const empty = text
-    ? "noHits"
-    : spaces
-      ? "noSpaces"
-      : ({ inbox: "empty", running: "idle", later: "none", done: "first" } as const)[lane];
+  const empty = spaces
+    ? "noSpaces"
+    : ({ inbox: "empty", running: "idle", later: "none", done: "first" } as const)[lane];
   const cleanInbox =
     empty === "empty" &&
     !host &&
@@ -101,7 +81,7 @@ export function Queue({
     showFilters(false);
   };
   return (
-    <View style={{ flex: 1, minHeight: 0, paddingHorizontal: 8, paddingTop: 4 }}>
+    <SidebarFrame hints={hints} ui={ui}>
       <View
         style={{
           flexDirection: "row",
@@ -128,60 +108,21 @@ export function Queue({
         </Text>
         <Action
           ui={ui}
-          label={t("search")}
-          icon="Search"
-          selected={searching}
-          onPress={() => {
-            if (searching) change("");
-            search(!searching);
-            showFilters(false);
-          }}
-        />
-        <Action
-          ui={ui}
           label={t("filters")}
+          hint={{ title: t("filterHint") }}
           icon="ListFilter"
           selected={filters || !!host || helpers}
           onPress={() => showFilters(!filters)}
         />
-        <Action ui={ui} label={t("aside")} icon="PanelLeft" onPress={exit} />
+        <Action
+          ui={ui}
+          label={t("aside")}
+          caption={t("back")}
+          hint={{ title: t("aside") }}
+          icon="ChevronsLeft"
+          onPress={exit}
+        />
       </View>
-      {searching ? (
-        <View
-          style={{
-            flexDirection: "row",
-            alignItems: "center",
-            gap: 3,
-            paddingLeft: 10,
-            marginBottom: 6,
-            borderRadius: 8,
-            borderColor: c.border,
-            borderWidth: 1,
-            backgroundColor: c.surface0,
-          }}
-        >
-          <TextInput
-            accessibilityLabel={t("search")}
-            autoFocus
-            placeholder={t("search")}
-            autoCorrect={false}
-            autoCapitalize="none"
-            placeholderTextColor={c.foregroundMuted}
-            value={q}
-            onChangeText={change}
-            style={[ui.normal, { minHeight: 32, flex: 1, padding: 0 }]}
-          />
-          <Action
-            ui={ui}
-            label={t("clear")}
-            icon="X"
-            onPress={() => {
-              change("");
-              search(false);
-            }}
-          />
-        </View>
-      ) : null}
       {filters ? (
         <ScrollView
           style={{
@@ -353,18 +294,19 @@ export function Queue({
       ) : (
         <ScrollView
           key={spaces ? "spaces" : lane}
+          onScroll={() => hints.controller.hide()}
           style={{ flex: 1 }}
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={{ paddingTop: 6, paddingBottom: 20 }}
         >
           {spaces
-            ? rows.map((r) => {
+            ? workspaces.map((r) => {
                 const members: RowData[] = (folders.get(r.key) ?? []).map((ref) => ({
                   ref,
                   lane: phases.get(ref.key) ?? "inbox",
                   approval: blocked.has(ref.key),
                 }));
-                const open = expanded[r.key] ?? (text !== "" || active.workspace?.key === r.key);
+                const open = expanded[r.key] ?? active.workspace?.key === r.key;
                 return (
                   <Folder
                     key={r.key}
@@ -377,13 +319,13 @@ export function Queue({
                 );
               })
             : list.map((ref) => <Chat key={ref.key} ctx={ctx} row={{ ref, lane }} />)}
-          {(spaces ? rows : list).length === 0 ? (
+          {(spaces ? workspaces : list).length === 0 ? (
             <View style={{ alignItems: "center", gap: 9, paddingTop: 40 }}>
               {cleanInbox ? (
                 <Icon icon={restingMark} size={42} color={c.foregroundMuted} />
               ) : (
                 <Icon
-                  name={text ? "Search" : spaces ? "Folders" : glyphs[lane]}
+                  name={spaces ? "Folders" : glyphs[lane]}
                   color={c.foregroundMuted}
                   size={23}
                 />
@@ -408,16 +350,27 @@ export function Queue({
         <View
           style={{
             flexDirection: "row",
-            gap: 6,
+            gap: 7,
             alignItems: "center",
-            backgroundColor: c.surface2,
-            borderRadius: 8,
-            marginVertical: 4,
-            paddingHorizontal: 9,
-            paddingVertical: 5,
+            alignSelf: "center",
+            width: "100%",
+            maxWidth: 350,
+            backgroundColor: "#073F39",
+            borderRadius: 12,
+            borderWidth: 1,
+            borderColor: "#31665B",
+            marginVertical: 6,
+            paddingLeft: 8,
+            paddingRight: 5,
+            paddingVertical: 4,
           }}
         >
-          <Text numberOfLines={2} style={[ui.small, { color: c.foreground, flex: 1 }]}>
+          <Icon icon={b.undo.move === "done" ? restingMark : mark} size={25} />
+          <Text
+            accessibilityLiveRegion="polite"
+            numberOfLines={2}
+            style={[ui.small, { color: "#FFF6E4", fontWeight: "500", flex: 1 }]}
+          >
             {typeof b.undo.move === "number"
               ? t("paused") + " " + when(b.undo.move, b.now, t)
               : t(b.undo.move === "done" ? "saved" : "updated")}
@@ -425,14 +378,23 @@ export function Queue({
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={t("undo")}
+            disabled={b.saving}
             onPress={() => void b.restore()}
-            style={{ padding: 6 }}
+            style={({ pressed }) => ({
+              minHeight: ui.compact ? 36 : 27,
+              paddingHorizontal: 9,
+              borderRadius: 8,
+              flexDirection: "row",
+              alignItems: "center",
+              gap: 4,
+              backgroundColor: pressed ? "#D8EBDE" : "#FFF6E4",
+            })}
           >
-            <Text style={[ui.normal, { fontWeight: "600" }]}>{t("undo")}</Text>
+            <Icon name="Undo2" size={13} color="#073F39" />
+            <Text style={[ui.small, { color: "#073F39", fontWeight: "600" }]}>{t("undo")}</Text>
           </Pressable>
-          <Action ui={ui} small icon="X" label={t("cancel")} onPress={b.dismiss} />
         </View>
       ) : null}
-    </View>
+    </SidebarFrame>
   );
 }

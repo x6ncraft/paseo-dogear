@@ -19,7 +19,7 @@ paseo plugin install "$PWD" --id dogear
 paseo plugin ls dogear
 ```
 
-Paseo loads local plugins directly from their folders. Keep the folder in place. Only allow trusted plugin code in the client. Choose **Dogear** in the sidebar or in **Settings → Sidebar → Sidebar view**. The panel icon returns to the native list. You can also search for **Toggle Dogear sidebar** in the Command Center.
+Paseo loads local plugins directly from their folders. Keep the folder in place. Only allow trusted plugin code in the client. Choose **Dogear** in the sidebar or in **Settings → Sidebar → Sidebar view**. Choose **« Back** to return to the native list. Use Paseo’s search above the sidebar to find a conversation. Hover over a folded page, checkmark or return arrow to see what happens before you click. You can also search for **Toggle Dogear sidebar** in the Command Center.
 
 Connect the same installation host on each device for shared decisions. The queue includes the hosts connected in that app. The extra composer pill only appears on the installing host.
 
