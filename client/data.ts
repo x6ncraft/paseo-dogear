@@ -342,7 +342,30 @@ export function useListing(b: Board, lane: Lane) {
   const manual = options.sort === "manual";
   const keys = [...buckets.keys()];
   if (manual && options.grouping !== "noGrouping") manualGroups(keys, b.groupOrder);
-  const groups = keys.map((key) => ({ key, ...buckets.get(key)! }));
+  // Hosts disambiguate names only within the visible lane, after filtering.
+  const multiHost = !options.host && b.hosts.length > 1;
+  const names = useWorkspaces({
+    where: (w) =>
+      multiHost &&
+      options.grouping === "byWorkspace" &&
+      buckets.has(groupKey("byWorkspace", w.ref.key, "")),
+    groupBy: (w) => w.title || w.name || w.ref.id,
+  });
+  const ambiguous = new Set<string>();
+  for (const { items } of names) {
+    if (items.some((r) => r.hostId !== items[0].hostId))
+      for (const ref of items) ambiguous.add(ref.key);
+  }
+  const groups = keys.map((key, index) => {
+    const group = buckets.get(key)!;
+    const { workspace } = group;
+    const showHost =
+      multiHost &&
+      options.grouping === "byWorkspace" &&
+      (ambiguous.has(workspace.key) ||
+        workspace.hostId !== buckets.get(keys[index - 1])?.workspace.hostId);
+    return { key, ...group, showHost };
+  });
 
   // A group move also freezes the chat order on first leaving automatic
   // sorting. A chat move captures the group positions too, even on old boards.
@@ -369,5 +392,5 @@ export function useListing(b: Board, lane: Lane) {
     }
     if ((await b.saveOrder(order, groupOrder)) && !manual) await view.change({ sort: "manual" });
   }
-  return { ...view, groups, keys, arrange };
+  return { ...view, multiHost, groups, keys, arrange };
 }

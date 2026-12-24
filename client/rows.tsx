@@ -9,12 +9,12 @@ import {
 } from "@getpaseo/plugin/client";
 import { Icon, ProjectIcon, ProviderIcon } from "@getpaseo/plugin/client/ui";
 import { isError, type Lane } from "../shared/state";
-import { Action, Snooze, type UI } from "./controls";
+import { Action, Snooze, actionInset, type UI } from "./controls";
 import { DecisionSheet } from "./menu";
 import { foldedClock } from "./brand";
 import { elapsed, when } from "./i18n";
 import type { Agent, Board } from "./data";
-import { useDrag, type DragSource } from "./web";
+import { useDrag, useFocusWithin, useTitle, type DragSource } from "./web";
 
 type Context = Pick<PluginSidebarViewProps, "active" | "navigation"> & {
   ui: UI;
@@ -23,7 +23,7 @@ type Context = Pick<PluginSidebarViewProps, "active" | "navigation"> & {
   manual: boolean;
   grouped: boolean;
   byWorkspace: boolean;
-  narrow: boolean;
+  multiHost: boolean;
   keys: readonly string[];
   groupSource: RefObject<DragSource>;
   draggable: boolean;
@@ -34,6 +34,7 @@ interface GroupProps {
   rows: readonly AgentRef[];
   workspace: WorkspaceRef;
   groupIndex: number;
+  showHost: boolean;
 }
 
 function InsertionLine({ edge, color }: { edge: "top" | "bottom" | null; color: string }) {
@@ -55,7 +56,7 @@ function InsertionLine({ edge, color }: { edge: "top" | "bottom" | null; color: 
   );
 }
 
-export function Section({ ctx, rows, workspace, groupIndex }: GroupProps) {
+export function Section({ ctx, rows, workspace, groupIndex, showHost }: GroupProps) {
   const { ui, b, grouped } = ctx,
     { c } = ui;
   const w = useWorkspace(workspace);
@@ -76,89 +77,89 @@ export function Section({ ctx, rows, workspace, groupIndex }: GroupProps) {
   const project = w?.project;
   const projectLabel = project ? w.projectDisplayName || project.id : b.t("noProject");
   const label = ctx.byWorkspace ? w?.title || w?.name || workspace.id : projectLabel;
-  const host = ctx.byWorkspace && b.hosts.length > 1 ? b.hostName(workspace.hostId) : null;
+  const host = b.hostName(workspace.hostId);
+  useTitle(drag.trigger, !ui.compact && ctx.byWorkspace ? label + " · " + host : undefined);
   return (
-    <View ref={drag.row}>
-      {grouped && groupIndex > 0 && (
-        <View
-          style={{
-            height: 1,
-            backgroundColor: ui.sectionRule,
-            marginHorizontal: 8,
-            marginTop: ui.compact ? 8 : 10,
-            marginBottom: ui.compact ? 6 : 7,
-          }}
-        />
-      )}
-      <View>
-        <InsertionLine edge={drag.line} color={c.foreground} />
-        {grouped && (
-          <Pressable
-            ref={drag.trigger}
-            accessibilityRole="button"
-            accessibilityLabel={label}
-            accessibilityHint={b.t(open ? "hide" : "show")}
-            accessibilityState={{ expanded: open }}
-            onHoverIn={() => setHover(true)}
-            onHoverOut={() => setHover(false)}
-            onPress={() => setOpen(!open)}
-            style={({ pressed }) => ({
-              flexDirection: "row",
-              alignItems: "center",
-              gap: 5,
-              minHeight: ui.compact ? 44 : 25,
-              marginTop: groupIndex === 0 ? 2 : 0,
-              paddingLeft: 2,
-              paddingRight: 9,
-              borderRadius: 5,
-              backgroundColor: pressed ? ui.rowPressed : hover ? ui.rowHover : "transparent",
-            })}
+    <View
+      ref={drag.row}
+      style={{ marginBottom: grouped && groupIndex < ctx.keys.length - 1 ? (open ? 12 : 2) : 0 }}
+    >
+      <InsertionLine edge={drag.line} color={c.foreground} />
+      {grouped && (
+        <Pressable
+          ref={drag.trigger}
+          accessibilityRole="button"
+          accessibilityLabel={label}
+          accessibilityHint={b.t(open ? "hide" : "show")}
+          accessibilityState={{ expanded: open }}
+          onHoverIn={() => setHover(true)}
+          onHoverOut={() => setHover(false)}
+          onPress={() => setOpen(!open)}
+          style={({ pressed }) => ({
+            flexDirection: "row",
+            alignItems: "center",
+            gap: 8,
+            minHeight: ui.compact ? 44 : 25,
+            paddingHorizontal: 8,
+            borderRadius: 5,
+            backgroundColor: pressed ? ui.rowPressed : hover ? ui.rowHover : "transparent",
+          })}
+        >
+          <View
+            style={[
+              { width: 16, alignItems: "center", opacity: hover ? 1 : 0.75 },
+              !ctx.byWorkspace && { position: "absolute", left: -5, width: 12 },
+            ]}
           >
-            <View style={{ opacity: hover ? 1 : 0.75 }}>
-              <Icon
-                name={open ? "ChevronDown" : "ChevronRight"}
-                size={12}
-                color={c.foregroundMuted}
-              />
-            </View>
-            <View style={{ opacity: hover ? 1 : 0.82 }}>
+            <Icon
+              name={open ? "ChevronDown" : "ChevronRight"}
+              size={12}
+              color={c.foregroundMuted}
+            />
+          </View>
+          {!ctx.byWorkspace && (
+            <View style={{ width: 16, alignItems: "center", opacity: hover ? 1 : 0.82 }}>
               {project ? (
-                <ProjectIcon project={project} size={13} displayName={projectLabel} />
+                <ProjectIcon project={project} size={14} displayName={projectLabel} />
               ) : (
-                <Icon name="Folder" size={13} color={c.foregroundMuted} />
+                <Icon name="Folder" size={14} color={c.foregroundMuted} />
               )}
             </View>
+          )}
+          <Text
+            numberOfLines={1}
+            style={[
+              ui.sectionLabel,
+              { flexShrink: 1, minWidth: 0, color: hover ? c.foreground : c.foregroundMuted },
+            ]}
+          >
+            {label}
+          </Text>
+          {showHost && (
             <Text
               numberOfLines={1}
-              style={[
-                ui.sectionLabel,
-                { flexShrink: 1, minWidth: 0, color: hover ? c.foreground : c.foregroundMuted },
-              ]}
+              style={[ui.small, { maxWidth: "40%", opacity: ui.sectionDetailOpacity }]}
             >
-              {label}
+              {host}
             </Text>
-            {host && (
+          )}
+          {!open && (
+            <>
+              <View style={{ flex: 1 }} />
               <Text
-                numberOfLines={1}
-                style={[ui.small, { maxWidth: "40%", opacity: ui.sectionDetailOpacity }]}
+                style={[
+                  ui.small,
+                  { fontVariant: ["tabular-nums"], opacity: ui.sectionDetailOpacity },
+                ]}
               >
-                {host}
+                {rows.length}
               </Text>
-            )}
-            <View style={{ flex: 1 }} />
-            <Text
-              style={[
-                ui.small,
-                { fontVariant: ["tabular-nums"], opacity: ui.sectionDetailOpacity },
-              ]}
-            >
-              {rows.length}
-            </Text>
-          </Pressable>
-        )}
-        {(!grouped || open) &&
-          rows.map((r, index) => <Chat key={r.key} {...{ ctx, rows, index, source }} />)}
-      </View>
+            </>
+          )}
+        </Pressable>
+      )}
+      {(!grouped || open) &&
+        rows.map((r, index) => <Chat key={r.key} {...{ ctx, rows, index, source }} />)}
     </View>
   );
 }
@@ -177,8 +178,7 @@ function ChatBody({ a, ctx, rows, index, source }: ChatProps & { a: Agent }) {
     { t } = b;
   const r = a.ref;
   const [picker, show] = useState<"time" | "sheet" | null>(null);
-  const [hover, setHover] = useState(false),
-    [focused, setFocused] = useState(false);
+  const [hover, setHover] = useState(false);
   const manual = ctx.manual && rows.length > 1;
   const order = (from: number, to: number) => void ctx.arrange(from, to, rows);
   const drag = useDrag(
@@ -209,32 +209,32 @@ function ChatBody({ a, ctx, rows, index, source }: ChatProps & { a: Agent }) {
         ? when(b.deadline(r), b.now, t)
         : elapsed(a.lastActivityAt, b.now, t);
   const markable = !approval && lane !== "running";
-  const reveal = hover || focused || picker || selected;
+  const focused = useFocusWithin(drag.row);
+  const reveal = !ui.compact && markable && (hover || focused || picker !== null);
   const [pressed, setPressed] = useState(false);
   const close = () => show(null);
+  const host = b.hostName(r.hostId);
+  useTitle(
+    drag.trigger,
+    ui.compact ? undefined : [a.model || a.provider, host].filter(Boolean).join(" · "),
+  );
   const context = ctx.byWorkspace
     ? ""
-    : [w?.title || w?.name, b.hosts.length > 1 ? b.hostName(r.hostId) : null]
+    : [w?.title || w?.name || a.workspace.id, ctx.multiHost ? host : null]
         .filter(Boolean)
         .join(" · ");
-  const model = a.model || a.provider;
-  const stacked = ctx.narrow && !!context;
+  const minHeight = ui.compact ? 46 : ctx.byWorkspace ? 32 : 40;
   return (
     <View>
-      <View
-        onFocus={() => setFocused(true)}
-        onBlur={() => setFocused(false)}
-        onPointerEnter={() => setHover(true)}
-        onPointerLeave={() => setHover(false)}
-      >
+      <View onPointerEnter={() => setHover(true)} onPointerLeave={() => setHover(false)}>
         <View
           ref={drag.row}
           style={{
             flexDirection: "row",
             alignItems: "center",
-            minHeight: ui.compact ? 53 : ctx.grouped ? 41 : 43,
+            minHeight,
             borderRadius: 6,
-            paddingRight: 2,
+            paddingRight: reveal ? 8 - actionInset : ui.compact ? 0 : 8,
             backgroundColor: pressed
               ? ui.rowPressed
               : selected
@@ -253,11 +253,8 @@ function ChatBody({ a, ctx, rows, index, source }: ChatProps & { a: Agent }) {
               flexDirection: "row",
               gap: 8,
               alignItems: "center",
-              paddingVertical: ui.compact ? 7 : ctx.grouped ? 3 : 4,
-              // Center the provider under the project icon. Flat lists keep the full width.
-              paddingLeft: ctx.grouped ? 18 : 8,
-              paddingRight: 4,
-              minHeight: ui.compact ? 48 : ctx.grouped ? 41 : 42,
+              paddingLeft: 8,
+              minHeight,
             }}
             onPressIn={() => setPressed(true)}
             onPressOut={() => setPressed(false)}
@@ -266,36 +263,50 @@ function ChatBody({ a, ctx, rows, index, source }: ChatProps & { a: Agent }) {
             accessibilityState={{ selected }}
             onPress={() => navigation.openAgent(r)}
           >
-            {approval || error ? (
-              <Icon name={approval ? "ShieldAlert" : "CircleAlert"} size={16} color={tone} />
-            ) : (
-              <ProviderIcon
-                provider={a.provider}
-                hostId={r.hostId}
-                size={16}
-                color={selected ? c.foreground : c.foregroundMuted}
-              />
-            )}
-            <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
-              <Text
-                numberOfLines={ui.compact ? 2 : 1}
-                style={[ui.normal, { fontWeight: selected || approval || error ? "600" : "500" }]}
-              >
-                {title}
-              </Text>
-              {stacked && (
-                <Text numberOfLines={1} style={ui.small}>
+            <View style={{ width: 16, marginBottom: context ? ui.small.lineHeight : 0 }}>
+              {approval || error ? (
+                <Icon name={approval ? "ShieldAlert" : "CircleAlert"} size={16} color={tone} />
+              ) : (
+                <ProviderIcon
+                  provider={a.provider}
+                  hostId={r.hostId}
+                  size={16}
+                  color={selected ? c.foreground : c.foregroundMuted}
+                />
+              )}
+            </View>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <View style={{ flexDirection: "row", alignItems: "baseline", gap: 6 }}>
+                <Text
+                  numberOfLines={1}
+                  style={[
+                    ui.normal,
+                    {
+                      flex: 1,
+                      minWidth: 0,
+                      fontWeight: selected || approval || error ? "600" : "500",
+                    },
+                  ]}
+                >
+                  {title}
+                </Text>
+                {!reveal && (
+                  <Text
+                    numberOfLines={1}
+                    style={[
+                      ui.small,
+                      { color: tone, maxWidth: "49%", fontVariant: ["tabular-nums"] },
+                    ]}
+                  >
+                    {hint}
+                  </Text>
+                )}
+              </View>
+              {!!context && (
+                <Text numberOfLines={1} style={[ui.small, { opacity: ui.sectionDetailOpacity }]}>
                   {context}
                 </Text>
               )}
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
-                <Text numberOfLines={1} style={[ui.small, { flex: 1, minWidth: 0 }]}>
-                  {stacked ? model : [context, model].filter(Boolean).join(" · ")}
-                </Text>
-                <Text numberOfLines={1} style={[ui.small, { color: tone, maxWidth: "49%" }]}>
-                  {hint}
-                </Text>
-              </View>
             </View>
           </Pressable>
           {ui.compact
@@ -307,8 +318,7 @@ function ChatBody({ a, ctx, rows, index, source }: ChatProps & { a: Agent }) {
                   onPress={() => show("sheet")}
                 />
               )
-            : markable &&
-              reveal && (
+            : reveal && (
                 <>
                   {lane !== "done" && (
                     <Action

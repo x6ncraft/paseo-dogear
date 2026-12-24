@@ -7,6 +7,11 @@ import { useActionHint, type Hint } from "./hints";
 import { delays, due, type Lane } from "../shared/state";
 import { when, type Words } from "./i18n";
 
+const desktopHit = 27,
+  desktopIcon = 16;
+// Align the visible glyph with the text edge while preserving the larger click target.
+export const actionInset = (desktopHit - desktopIcon) / 2;
+
 export const glyphs: Record<Lane, string> = {
   inbox: "Inbox",
   running: "Activity",
@@ -46,9 +51,8 @@ export function palette(theme: PluginTheme, compact: boolean) {
     normal,
     small,
     sectionLabel: { ...small, fontSize: sm, fontWeight: "500" } as const,
-    sectionRule: light ? "rgba(0,0,0,0.06)" : "rgba(255,255,255,0.07)",
     sectionDetailOpacity: light ? 0.85 : 0.76,
-    hit: compact ? 44 : 27,
+    hit: compact ? 44 : desktopHit,
     rowHover: light ? "rgba(0,0,0,0.045)" : "rgba(255,255,255,0.06)",
     rowSelected: light ? "rgba(0,0,0,0.085)" : "rgba(255,255,255,0.11)",
     rowPressed: light ? "rgba(0,0,0,0.07)" : "rgba(255,255,255,0.09)",
@@ -117,7 +121,7 @@ export function Action({
         <Icon
           icon={icon}
           color={hover || selected ? c.foreground : c.foregroundMuted}
-          size={ui.compact ? 19 : 16}
+          size={ui.compact ? 19 : desktopIcon}
         />
       </View>
     </Pressable>
@@ -138,7 +142,7 @@ export function Choice({
 }: {
   ui: UI;
   text: string;
-  icon: PluginIcon;
+  icon?: PluginIcon;
   detail?: string;
   description?: string;
   toggle?: boolean;
@@ -160,8 +164,8 @@ export function Choice({
       onHoverIn={() => setHover(true)}
       onHoverOut={() => setHover(false)}
       style={({ pressed }) => ({
-        minHeight: ui.compact ? 46 : 29,
-        paddingVertical: description ? 10 : 4,
+        minHeight: ui.compact ? 46 : icon ? 29 : 26,
+        paddingVertical: description ? 10 : icon ? 4 : 2,
         borderRadius: 7,
         flexDirection: "row",
         alignItems: "center",
@@ -170,14 +174,16 @@ export function Choice({
         backgroundColor: pressed ? ui.rowPressed : hover ? ui.rowHover : "transparent",
       })}
     >
-      <Icon
-        icon={icon}
-        size={ui.compact ? 19 : 16}
-        color={selected || description ? c.foreground : c.foregroundMuted}
-      />
+      {icon && (
+        <Icon
+          icon={icon}
+          size={ui.compact ? 19 : 16}
+          color={selected || description ? c.foreground : c.foregroundMuted}
+        />
+      )}
       <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
         <Text
-          numberOfLines={ui.compact || toggle ? undefined : 1}
+          numberOfLines={ui.compact ? undefined : 1}
           style={[
             ui.normal,
             {
@@ -195,15 +201,7 @@ export function Choice({
           {detail}
         </Text>
       ) : null}
-      {toggle ? (
-        <Icon
-          name={selected ? "SquareCheck" : "Square"}
-          size={16}
-          color={selected ? c.foreground : c.foregroundMuted}
-        />
-      ) : selected ? (
-        <Icon name="Check" size={13} color={c.foreground} />
-      ) : null}
+      {selected ? <Icon name="Check" size={13} color={c.foreground} /> : null}
     </Pressable>
   );
 }

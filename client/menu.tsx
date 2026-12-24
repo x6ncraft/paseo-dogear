@@ -72,7 +72,6 @@ export function Decisions({ ui, b, lane, move, close, sortable, markable = true 
               key={key}
               ui={ui}
               text={t(key)}
-              icon={icon}
               disabled={b.saving || to < 0 || to >= sortable.count || to === sortable.index}
               onPress={() => {
                 close();
@@ -137,13 +136,22 @@ export function DisplayMenu({
   const { t } = b;
   const ref = useDismiss(close, ui.compact, controls);
   const section = (text: string) => (
-    <Text style={[ui.small, { fontWeight: "600", paddingHorizontal: 8, paddingVertical: 4 }]}>
+    <Text
+      style={[
+        ui.small,
+        {
+          fontSize: ui.compact ? ui.small.fontSize : 11,
+          fontWeight: "500",
+          paddingHorizontal: 8,
+          paddingVertical: 3,
+        },
+      ]}
+    >
       {text}
     </Text>
   );
   const choose = (patch: Parameters<typeof change>[0]) => {
     void change(patch);
-    if (!ui.compact) close();
   };
   const contents = (
     <View>
@@ -153,13 +161,6 @@ export function DisplayMenu({
           ui={ui}
           key={grouping}
           text={t(grouping)}
-          icon={
-            grouping === "byWorkspace"
-              ? "PanelsTopLeft"
-              : grouping === "byProject"
-                ? "Folders"
-                : "List"
-          }
           disabled={!ready}
           selected={o.grouping === grouping}
           onPress={() => choose({ grouping })}
@@ -169,15 +170,14 @@ export function DisplayMenu({
       {section(t("sortBy"))}
       {(
         [
-          ["queued", "sortQueued", "ListOrdered"],
-          ["recent", "sortRecent", "History"],
-          ["manual", "sortManual", "GripVertical"],
+          ["queued", "sortQueued"],
+          ["recent", "sortRecent"],
+          ["manual", "sortManual"],
         ] as const
-      ).map(([sort, key, icon]) => (
+      ).map(([sort, key]) => (
         <Choice
           ui={ui}
           key={sort}
-          icon={icon}
           text={t(key)}
           disabled={!ready}
           selected={o.sort === sort}
@@ -185,13 +185,12 @@ export function DisplayMenu({
         />
       ))}
       <Rule ui={ui} />
-      {section(t("filterBy"))}
       {(b.hosts.length > 1 || o.host !== "") && (
         <>
+          {section(t("hostLabel"))}
           <Choice
             ui={ui}
             text={t("allHosts")}
-            icon="Layers"
             disabled={!ready}
             selected={!o.host}
             onPress={() => choose({ host: "" })}
@@ -201,20 +200,19 @@ export function DisplayMenu({
               ui={ui}
               key={h.serverId}
               text={h.label}
-              icon="Monitor"
               detail={h.status !== "online" ? t("offline") : undefined}
               selected={o.host === h.serverId}
               disabled={!ready}
               onPress={() => choose({ host: h.serverId })}
             />
           ))}
+          <Rule ui={ui} />
         </>
       )}
       <Choice
         ui={ui}
         toggle
         text={t("helpers")}
-        icon="GitFork"
         selected={o.helpers}
         disabled={!ready}
         onPress={() => choose({ helpers: !o.helpers })}
@@ -246,7 +244,7 @@ export function DisplayMenu({
           marginTop: inHeader ? 2 : 32,
           marginRight: 8,
           marginBottom: 8,
-          width: 232,
+          width: 204,
           maxWidth: "94%",
           alignSelf: "flex-end",
           flexShrink: 1,

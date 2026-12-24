@@ -7,6 +7,7 @@ import {
 } from "@getpaseo/plugin/client";
 import { SidebarRow } from "@getpaseo/plugin/client/ui";
 import { useBoard, useLanes } from "./client/data";
+import { actionInset } from "./client/controls";
 import { mark } from "./client/brand";
 import { createHeaderSlot } from "./client/header";
 import { Queue } from "./client/queue";
@@ -62,7 +63,7 @@ export default function register(client: PluginClientContext) {
               position: "absolute",
               top: 0,
               bottom: 0,
-              right: props.layout.compact ? 8 : 16,
+              right: compact ? (props.layout.compact ? 8 : 16) : 16 - actionInset,
               justifyContent: "center",
             }}
           >

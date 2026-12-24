@@ -4,6 +4,36 @@ import { Platform, type View } from "react-native";
 
 export type DragSource = { key: string; clear?: () => void } | null;
 
+// Keep actions mounted when Tab moves from the chat into its buttons.
+export function useFocusWithin(ref: RefObject<View | null>) {
+  const [focused, setFocused] = useState(false);
+  useEffect(() => {
+    if (!(Platform.OS === "web" && ref.current)) return;
+    const el = ref.current as unknown as HTMLElement;
+    const enter = () => setFocused(true);
+    function leave(event: FocusEvent) {
+      if (!el.contains(event.relatedTarget as Node | null)) setFocused(false);
+    }
+    el.addEventListener("focusin", enter);
+    el.addEventListener("focusout", leave);
+    return () => {
+      el.removeEventListener("focusin", enter);
+      el.removeEventListener("focusout", leave);
+    };
+  }, [ref]);
+  return focused;
+}
+
+// Native browser tooltips keep secondary details available on non-draggable rows too.
+export function useTitle(ref: RefObject<View | null>, text: string | undefined) {
+  useEffect(() => {
+    if (!(Platform.OS === "web" && text && ref.current)) return;
+    const el = ref.current as unknown as HTMLElement;
+    el.title = text;
+    return () => el.removeAttribute("title");
+  }, [ref, text]);
+}
+
 // Web only. The time picker is a sibling. Capture the pointer origin because
 // dragstart targets the draggable ancestor even when an action was pressed.
 export function useDrag(

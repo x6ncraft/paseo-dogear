@@ -39,11 +39,13 @@ A running subagent keeps its parents in **Active** within the same workspace, ev
 
 ## Organize the queue
 
-Each tab groups chats **By workspace** by default. Click a group heading to collapse it. The heading shows the workspace and, on multi-host setups, its host. In **Display**, choose **By project** or **No grouping** to see those details on each chat instead. Filter by host and opt in to subagents with a live parent in the same workspace. Chats from other workspaces or hosts and those with an archived parent appear by default. The launcher uses the same filters.
+**Display** defaults to **Workspace** with one line per chat. On multi-host lists, the first heading, host changes and ambiguous workspace names show the host. Collapse a group to see its count. Hover over a chat title on desktop for the model and host. **Project** and **None** show the workspace below the title. On desktop, change multiple settings and press `Esc` or click outside to dismiss the menu.
 
-**Queue order** uses the latest user prompt time or the time a snooze expired. Reading or renaming leaves the chat in place. **Recent activity** follows the most recent activity. Both show approvals and errors first and sort **Later** by the next deadline.
+Filter by **Host** or enable **Show subagents** to include chats with a live parent in the same workspace. Chats from other workspaces or hosts and those with an archived parent appear by default. The launcher uses the same filters.
 
-On desktop, drag a workspace heading, project heading or chat, or focus it and press `Alt+↑` or `Alt+↓`. The first move preserves the current order and switches to **Manual order**. Workspace and project orders are saved separately. Chats move within their group or across the flat list. New groups and chats appear first. On phones, choose **Manual order** and use the ellipsis to move a chat up, down or to the top.
+**Time queued** uses the latest user prompt time or the time a snooze expired. Reading or renaming leaves the chat in place. **Recent activity** follows the most recent activity. Both show approvals and errors first and sort **Later** by the next deadline.
+
+On desktop, drag a workspace heading, project heading or chat, or focus it and press `Alt+↑` or `Alt+↓`. The first move preserves the current order and switches to **Manual**. Workspace and project orders are saved separately. Chats move within their group or across the flat list. New groups and chats appear first. On phones, choose **Manual** and use the ellipsis to move a chat up, down or to the top.
 
 The sidebar offers **Undo** for eight seconds after a decision. Use **Move to Inbox** to bring a chat back later.
 

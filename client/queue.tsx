@@ -4,7 +4,7 @@ import type { PluginSidebarViewProps } from "@getpaseo/plugin/client";
 import { Icon, ScrollView } from "@getpaseo/plugin/client/ui";
 import { lanes, type Lane } from "../shared/state";
 import { useBoard, useListing } from "./data";
-import { Action, Choice, glyphs, palette } from "./controls";
+import { Action, Choice, actionInset, glyphs, palette, type UI } from "./controls";
 import { mark, restingMark } from "./brand";
 import type { HeaderSlot } from "./header";
 import { Hints, useHints, SidebarFrame } from "./hints";
@@ -12,6 +12,77 @@ import { when } from "./i18n";
 import type { DragSource } from "./web";
 import { Section } from "./rows";
 import { DisplayMenu } from "./menu";
+
+function LaneTab({
+  ui,
+  label,
+  count,
+  loading,
+  showCount,
+  selected,
+  fontSize,
+  onPress,
+}: {
+  ui: UI;
+  label: string;
+  count: number;
+  loading: boolean;
+  showCount: boolean;
+  selected: boolean;
+  fontSize: number;
+  onPress: () => void;
+}) {
+  const { c } = ui;
+  const [hover, setHover] = useState(false);
+  const color = selected || hover ? c.foreground : c.foregroundMuted;
+  return (
+    <Pressable
+      accessibilityRole="tab"
+      accessibilityState={{ selected }}
+      accessibilityLabel={label + " · " + (loading ? "–" : count)}
+      onPress={onPress}
+      onHoverIn={() => setHover(true)}
+      onHoverOut={() => setHover(false)}
+      style={({ pressed }) => ({
+        flexGrow: 1,
+        alignItems: "center",
+        height: ui.compact ? 40 : 32,
+        backgroundColor: pressed ? ui.rowPressed : "transparent",
+      })}
+    >
+      <View style={{ height: "100%", flexDirection: "row", alignItems: "center", gap: 4 }}>
+        <Text numberOfLines={1} style={{ fontSize, color, fontWeight: "500" }}>
+          {label}
+        </Text>
+        {showCount && (count > 0 || loading) && (
+          <Text
+            numberOfLines={1}
+            style={{
+              color: c.foregroundMuted,
+              fontSize: fontSize - 1,
+              fontVariant: ["tabular-nums"],
+            }}
+          >
+            {loading ? "–" : count}
+          </Text>
+        )}
+        {selected && (
+          <View
+            style={{
+              position: "absolute",
+              bottom: 0,
+              left: 0,
+              right: 0,
+              height: 2,
+              borderRadius: 1,
+              backgroundColor: c.foreground,
+            }}
+          />
+        )}
+      </View>
+    </Pressable>
+  );
+}
 
 export function Queue({
   active,
@@ -30,7 +101,7 @@ export function Queue({
   const { options, grouped, groups, keys, arrange } = view;
   const { host, helpers } = options;
   const [width, resize] = useState(320);
-  const narrow = width < 25 * (ui.small.fontSize ?? 11);
+  const tabSize = Math.min(ui.normal.fontSize ?? 13, width < 242 ? 12 : width < 280 ? 13 : 14);
   const groupSource = useRef<DragSource>(null);
   const ctx = {
     grouped: options.grouping !== "noGrouping",
@@ -42,7 +113,7 @@ export function Queue({
     keys,
     arrange,
     draggable: !ui.compact && view.ready && !b.saving,
-    narrow,
+    multiHost: view.multiHost,
     active,
     navigation,
     manual: options.sort === "manual",
@@ -99,7 +170,8 @@ export function Queue({
             flexDirection: "row",
             alignItems: "center",
             gap: 8,
-            paddingHorizontal: 8,
+            paddingLeft: 8,
+            paddingRight: ui.compact ? 8 : 8 - actionInset,
             minHeight: ui.compact ? 44 : 28,
             marginBottom: 7,
           }}
@@ -123,51 +195,23 @@ export function Queue({
         onLayout={(e) => resize(e.nativeEvent.layout.width)}
         style={{
           flexDirection: "row",
-          marginTop: 5,
           borderBottomWidth: 1,
           borderBottomColor: c.border,
         }}
       >
-        {lanes.map((k) => {
-          const selected = lane === k;
-          const count = grouped.find((g) => g.key === k)?.items.length ?? 0;
-          const color = selected ? c.foreground : c.foregroundMuted;
-          return (
-            <Pressable
-              key={k}
-              accessibilityRole="tab"
-              accessibilityState={{ selected }}
-              accessibilityLabel={t(k) + " · " + count}
-              onPress={() => setLane(k)}
-              style={({ pressed }) => ({
-                alignItems: "center",
-                gap: 3,
-                flex: 1,
-                paddingVertical: 7,
-                borderBottomWidth: 2,
-                backgroundColor: pressed ? ui.rowPressed : "transparent",
-                borderBottomColor: selected ? c.foreground : "transparent",
-              })}
-            >
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
-                <Icon name={glyphs[k]} size={14} color={color} />
-                <Text
-                  style={[ui.normal, { fontWeight: "600", color, fontVariant: ["tabular-nums"] }]}
-                >
-                  {b.unavailable || b.loading ? "–" : count}
-                </Text>
-              </View>
-              <Text
-                numberOfLines={1}
-                adjustsFontSizeToFit
-                minimumFontScale={0.78}
-                style={[ui.small, { color, fontWeight: selected ? "600" : "400" }]}
-              >
-                {t(k)}
-              </Text>
-            </Pressable>
-          );
-        })}
+        {lanes.map((k) => (
+          <LaneTab
+            key={k}
+            ui={ui}
+            label={t(k)}
+            selected={lane === k}
+            fontSize={tabSize}
+            count={grouped.find((g) => g.key === k)?.items.length ?? 0}
+            showCount={k !== "done"}
+            loading={b.unavailable || b.loading}
+            onPress={() => setLane(k)}
+          />
+        ))}
       </View>
       {host ? (
         <Choice
@@ -201,9 +245,9 @@ export function Queue({
         <ScrollView
           key={lane}
           onScroll={() => hints.controller.hide()}
-          style={{ flex: 1 }}
+          style={{ flex: 1, marginHorizontal: -8 }}
           keyboardShouldPersistTaps="handled"
-          contentContainerStyle={{ paddingTop: 6, paddingBottom: 20 }}
+          contentContainerStyle={{ paddingHorizontal: 8, paddingTop: 4, paddingBottom: 20 }}
         >
           {groups.map(({ key, ...g }, groupIndex) => (
             <Section
