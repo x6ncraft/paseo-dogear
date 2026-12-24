@@ -8,12 +8,14 @@ import {
 } from "@getpaseo/plugin/client";
 import { SidebarRow } from "@getpaseo/plugin/client/ui";
 import { useBoard, visible } from "./client/data";
+import { mark } from "./client/brand";
 import { Queue } from "./client/queue";
 import { ReviewPill } from "./client/pill";
 
 export default function register(client: PluginClientContext) {
   const id = "queue";
   const zh = client.i18n.locale.toLowerCase().startsWith("zh");
+  const title = zh ? "Dogear · 折角" : "Dogear";
   const controller = client.sidebarView;
   const toggle = () => controller.toggle(id);
   const subscribe = (fn: () => void) => controller.subscribe(fn);
@@ -24,8 +26,8 @@ export default function register(client: PluginClientContext) {
     const c = theme.colors;
     return (
       <SidebarRow
-        icon="CircleDashed"
-        label="Open Loop"
+        icon={mark}
+        label={title}
         onPress={() => void toggle()}
         trailing={
           <View
@@ -56,22 +58,46 @@ export default function register(client: PluginClientContext) {
   const remove = [
     client.addSidebarView({
       id,
-      title: "Open Loop",
+      title,
       description: zh
-        ? "阅读保留待办，完成由你确认"
-        : "Keep read chats pending until you finish them",
+        ? "多主机会话收件箱。看过仍待跟进，办完再打勾。"
+        : "A multi-host inbox for agent chats. Reading keeps your place.",
       Component: Sidebar,
     }),
-    client.addSidebarHeaderItem({ id: "launch", title: "Open Loop", Component: Entry }),
+    client.addSidebarHeaderItem({ id: "launch", title, Component: Entry }),
     client.addCommandCenterItem({
       id: "toggle",
       context: "global",
-      title: zh ? "切换 Open Loop 侧栏" : "Toggle Open Loop sidebar",
-      keywords: ["inbox", "review", "待办"],
-      icon: "PanelLeft",
+      title: zh ? "切换 Dogear 折角侧栏" : "Toggle Dogear sidebar",
+      keywords: [
+        "dogear",
+        "agent inbox",
+        "sidebar",
+        "session",
+        "chat",
+        "workspace",
+        "multi-host",
+        "follow up",
+        "review",
+        "unread",
+        "snooze",
+        "todo",
+        "折角",
+        "侧栏",
+        "会话",
+        "工作区",
+        "多主机",
+        "收件箱",
+        "未读",
+        "已读",
+        "待办",
+        "跟进",
+        "稍后",
+      ],
+      icon: mark,
       onSelect: toggle,
     }),
-    client.addComposerPillItem({ id: "review", title: "Open Loop", Component: ReviewPill }),
+    client.addComposerPillItem({ id: "review", title, Component: ReviewPill }),
   ];
   return () => {
     for (const dispose of remove.reverse()) dispose();

@@ -1,10 +1,12 @@
-# Open Loop
+# Dogear · Agent inbox for Paseo
 
-A sidebar for Paseo that keeps a reply in your inbox after you read it. You decide when to close the loop.
+**Pick up where you left off.** Dogear is a multi-host sidebar for agent chats and workspaces. Open a reply, get interrupted, come back tomorrow. The chat is still in your inbox.
 
-[中文使用说明](OVERVIEW.zh-CN.md) · [Features and data access](OVERVIEW.md) · [Paseo sidebar API](https://paseo.sh/docs/plugins/sidebar-views)
+A dog-ear marks a page you’ve already read and want to return to. Dogear keeps that distinction between reading a reply and finishing a task. Snooze a chat for later or mark the current request done. Ask a follow-up and the next reply gets a fresh place in your inbox.
 
-![Open Loop in English, with a pending review, a snooze menu and a workspace breakdown](assets/sidebar.png)
+[中文使用说明](OVERVIEW.zh-CN.md) · [Features and data access](OVERVIEW.md) · [Name and artwork](BRAND.md) · [Paseo sidebar API](https://paseo.sh/docs/plugins/sidebar-views)
+
+![Dogear in English, with a snooze menu and a workspace breakdown](assets/sidebar.png)
 
 The previews render the plugin with sample chats, simulated host controls and synthetic project names.
 
@@ -13,11 +15,11 @@ The previews render the plugin with sample chats, simulated host controls and sy
 Use Paseo 0.22.4 or later on the desktop app and daemon. From a reviewed source checkout run
 
 ```sh
-paseo plugin install "$PWD" --id open-loop
-paseo plugin ls open-loop
+paseo plugin install "$PWD" --id dogear
+paseo plugin ls dogear
 ```
 
-Paseo loads local plugins directly from their folders. Keep the folder in place. Only allow trusted plugin code in the client. Select **Open Loop** in the sidebar. The panel icon returns to the native list. You can also search for **Toggle Open Loop sidebar** in the Command Center.
+Paseo loads local plugins directly from their folders. Keep the folder in place. Only allow trusted plugin code in the client. Choose **Dogear** in the sidebar or in **Settings → Sidebar → Sidebar view**. The panel icon returns to the native list. You can also search for **Toggle Dogear sidebar** in the Command Center.
 
 Connect the same installation host on each device for shared decisions. The queue includes the hosts connected in that app. The extra composer pill only appears on the installing host.
 
@@ -43,7 +45,7 @@ The plugin uses Paseo's supported runtime modules. No install step or shell comm
 npm ci --ignore-scripts
 npm run typecheck
 npm test
-paseo plugin reload open-loop
+paseo plugin reload dogear
 ```
 
 For a quick integration check, open a finished chat, leave it, and confirm it stays in Inbox. Snooze and reopen it. Mark it done and ask a new question. Check that completion brings it back. Repeat on a second connected client and verify that bulk actions leave approval requests untouched.
@@ -54,7 +56,7 @@ A decision belongs to the pair of host and agent IDs and the timestamp of the la
 
 Snooze deadlines use device time. The queue updates when open and catches up on return. Background jobs that keep the same user prompt retain the previous decision unless they need permission or surface a fresh error. There is no operating system alarm. Decisions remain in the host settings until cleared, overwritten or removed with the plugin.
 
-To pause the plugin while keeping its settings, choose the default sidebar and run `paseo plugin disable open-loop`. Removing the plugin can erase saved decisions. Native chats, archive and read state remain under Paseo's control.
+To pause the plugin while keeping its settings, choose the default sidebar and run `paseo plugin disable dogear`. Removing the plugin can erase saved decisions. Native chats, archive and read state remain under Paseo's control.
 
 ## License
 

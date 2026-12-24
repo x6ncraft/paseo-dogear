@@ -1,17 +1,21 @@
 {
-  "id": "open-loop",
-  "name": "Open Loop",
-  "description": "A cross-host sidebar for chats that still need you. Reading keeps them in your inbox until you snooze or finish them.",
+  "id": "dogear",
+  "name": "Dogear · Agent Inbox",
+  "description": "A multi-host agent inbox for Paseo’s sidebar that keeps read chats pending until you snooze them or mark them done.",
   "requirements": {
     "paseo": ">=0.22.4"
   },
   "translations": {
     "zh-CN": {
-      "name": "Open Loop · 待跟进",
-      "description": "在一个侧栏跟进多台主机的会话。点开阅读保留待办，亲自决定何时延后或完成。",
-      "media": ["assets/sidebar-zh-CN.png"]
+      "name": "Dogear · 折角",
+      "description": "用 Paseo 多主机会话侧栏跟进各工作区的 Agent 回复，已读会话仍留在待办收件箱，可定时延后或手动标为完成。",
+      "media": [
+        "assets/sidebar-zh-CN.png"
+      ]
     }
   },
   "icon": "assets/icon.png",
-  "media": ["assets/sidebar.png"]
+  "media": [
+    "assets/sidebar.png"
+  ]
 }

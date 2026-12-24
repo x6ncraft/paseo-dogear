@@ -5,6 +5,7 @@ import { Icon } from "@getpaseo/plugin/client/ui";
 import { lanes, type Lane } from "../shared/state";
 import { useBoard, visible, urgent, type Agent } from "./data";
 import { Action, Choice, glyphs, palette } from "./controls";
+import { mark, restingMark } from "./brand";
 import { when } from "./i18n";
 import { Chat, Folder, type RowData } from "./rows";
 
@@ -85,6 +86,15 @@ export function Queue({
     : spaces
       ? "noSpaces"
       : ({ inbox: "empty", running: "idle", later: "none", done: "first" } as const)[lane];
+  const cleanInbox =
+    empty === "empty" &&
+    !host &&
+    !trouble &&
+    b.hosts.length > 0 &&
+    !disconnected.length &&
+    !b.loading;
+  const hasOtherWork = grouped.some((g) => g.key === "running" || g.key === "later");
+  const hasFinished = grouped.some((g) => g.key === "done");
   const chooseLane = (key: Lane) => {
     setLane(key);
     setSpaces(false);
@@ -101,7 +111,7 @@ export function Queue({
           paddingLeft: 6,
         }}
       >
-        <Icon name="CircleDashed" size={16} color={c.foreground} />
+        <Icon icon={mark} size={21} color={c.foreground} />
         <Text
           numberOfLines={1}
           style={[
@@ -114,7 +124,7 @@ export function Queue({
             },
           ]}
         >
-          Open Loop
+          {t("brand")}
         </Text>
         <Action
           ui={ui}
@@ -369,8 +379,8 @@ export function Queue({
             : list.map((ref) => <Chat key={ref.key} ctx={ctx} row={{ ref, lane }} />)}
           {(spaces ? rows : list).length === 0 ? (
             <View style={{ alignItems: "center", gap: 9, paddingTop: 40 }}>
-              {b.loading ? (
-                <ActivityIndicator color={c.foregroundMuted} />
+              {cleanInbox ? (
+                <Icon icon={restingMark} size={42} color={c.foregroundMuted} />
               ) : (
                 <Icon
                   name={text ? "Search" : spaces ? "Folders" : glyphs[lane]}
@@ -378,13 +388,18 @@ export function Queue({
                   size={23}
                 />
               )}
-              <Text style={[ui.normal, { color: c.foregroundMuted }]}>
-                {b.loading
-                  ? t("loading")
-                  : disconnected.length === b.hosts.length
-                    ? t("offline")
+              <Text style={[ui.normal, { color: c.foregroundMuted, textAlign: "center" }]}>
+                {disconnected.length === b.hosts.length
+                  ? t("offline")
+                  : cleanInbox && hasFinished && !hasOtherWork
+                    ? t("caughtUp")
                     : t(empty)}
               </Text>
+              {cleanInbox && (hasOtherWork || !hasFinished) ? (
+                <Text style={[ui.small, { textAlign: "center" }]}>
+                  {t(hasOtherWork ? "welcome" : "start")}
+                </Text>
+              ) : null}
             </View>
           ) : null}
         </ScrollView>

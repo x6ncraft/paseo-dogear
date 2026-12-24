@@ -1,15 +1,19 @@
-Open Loop puts conversations from connected Paseo hosts in a single review queue. Reading a reply leaves the chat in Inbox. A checkmark finishes the current request. A clock moves it to Later until the time you pick. A new question brings the chat back through Active to Inbox.
+Dogear gives you one sidebar inbox for agent chats and workspaces across connected Paseo hosts. Opening a reply leaves it in **Inbox**. If you get pulled away, you can find it there even after the unread dot disappears.
 
-## Using the sidebar
+## Follow up on a chat
 
-Choose Open Loop in the sidebar or under Settings → Sidebar → Sidebar view. The panel icon switches back to the default view. Chats groups work by state. Workspaces preserves pinned workspaces at the top and lets you snooze or finish their pending chats together. A batch skips active chats, permission requests and anything outside your filters. Search covers titles, hosts, workspaces and models.
+Choose **Dogear** in the sidebar or in **Settings → Sidebar → Sidebar view**. Switch back with the panel icon. The inbox starts with all available top-level chats awaiting a decision, including older read chats.
 
-Existing top-level chats start in Inbox or Active, including older read chats. Background helpers are hidden. The filter menu can include subagents. A pill above the composer on the installation host offers the same actions. Undo a sidebar action straight away or reopen an item from Later or Done.
+- **Active** shows work in progress. When an agent answers a new request, its chat returns to **Inbox**.
+- **Snooze** puts a chat in **Later** until the time you choose. It returns while the sidebar is open or the next time you open it. A permission request brings it back early.
+- **Mark done** checks off the current request. You can undo the action, move the chat back from **Done**, or ask a follow-up.
+
+Switch to **Workspaces** to expand a project or handle its pending chats together. Bulk actions respect search and host filters and skip running chats and permission requests. Search by chat title, workspace, model or host. The filter menu can include subagents. On the installation host, you can also act just above the chat composer.
 
 ## Setup and data
 
-Requires Paseo 0.22.4 or newer on the app and daemon. Uses Paseo's React Native surfaces and its existing host connections. No account, token, external program or additional service is needed. Install on one host shared by your devices. Independent installations keep separate queues.
+Use Paseo 0.22.4 or later on the client and daemon. Install on one host your devices share. Authorized clients connected to that installation share decisions. Independent installations keep separate lists. No extra accounts, tokens or external programs are needed.
 
-The plugin reads agent and workspace summaries, host labels, state and the last user prompt timestamp. It stores host and agent IDs, the prompt timestamp, an optional wake time and an error flag in the installation host's settings. Authorized clients of that installation share decisions. The plugin never requests transcripts, sends prompts, calls external services, approves permissions or archives chats.
+Dogear reads agent and workspace summaries, host labels, status and the latest user prompt time. It saves host and agent IDs, the prompt time, an optional snooze deadline and an error flag in the installation host’s plugin settings. It does not request transcripts, send prompts, contact external services, approve actions or archive chats.
 
-Snooze uses local time and returns chats to the queue while running or on the next open. There are no system notifications. Automated turns without a new user prompt do not automatically undo a decision. Offline hosts and incomplete data can limit the list.
+Snooze uses local time and sends no system alerts. Automated turns with no new question usually keep your previous decision. Offline hosts or incomplete data can limit the list.

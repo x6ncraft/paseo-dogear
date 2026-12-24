@@ -93,7 +93,7 @@ export function useBoard() {
     queries: online.map((h) => {
       const v = versions.find((g) => g.key === h.serverId);
       return {
-        queryKey: ["open-loop", "requests", h.serverId, v?.title, v?.items.length],
+        queryKey: ["dogear", "requests", h.serverId, v?.title, v?.items.length],
         queryFn: ({ signal }: { signal: AbortSignal }) => readStamps(h.serverId, signal),
         retry: 1,
         staleTime: 20000,

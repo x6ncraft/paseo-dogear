@@ -1,9 +1,10 @@
 {
-  "name": "paseo-open-loop",
+  "name": "paseo-dogear",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "files": [
     "paseo-plugin.json",
+    "BRAND.md",
     "OVERVIEW.md",
     "OVERVIEW.*.md",
     "index.client.tsx",
@@ -27,6 +28,17 @@
     "zod": "^4.4.3"
   },
   "type": "module",
-  "description": "A persistent review queue for Paseo conversations across hosts.",
-  "license": "MIT"
+  "description": "A multi-host agent inbox for Paseo’s sidebar that keeps read chats pending until you snooze them or mark them done.",
+  "license": "MIT",
+  "keywords": [
+    "paseo",
+    "paseo-plugin",
+    "agent-inbox",
+    "sidebar",
+    "multi-host",
+    "session-management",
+    "follow-up",
+    "snooze",
+    "workspaces"
+  ]
 }

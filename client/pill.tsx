@@ -20,7 +20,7 @@ export function ReviewPill({ agentId, openPopover }: PluginComposerPillItemProps
     <ComposerPill
       icon={glyphs[lane]}
       label={lane === "later" ? when(b.deadline(a.ref), b.now, b.t) : b.t(lane)}
-      title={"Open Loop · " + b.t(lane)}
+      title={"Dogear · " + b.t(lane)}
       onPress={() => openPopover(ReviewMenu)}
     />
   );
