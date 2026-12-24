@@ -270,16 +270,19 @@ export function useBoard() {
   // Record starts even while the sidebar is on another tab. Activity timestamps
   // change during streaming and cannot anchor a stopwatch.
   const activeRefs = useAgents({ where: (a) => !a.background && lane(a) === "running" });
-  const observed = useRef(new Map<string, number>());
-  useEffect(() => {
+  const previous = useRef(new Map<string, number>());
+  const observed = useMemo(() => {
     const now = Date.now();
-    observed.current = new Map(activeRefs.map((r) => [r.key, observed.current.get(r.key) ?? now]));
+    return new Map(activeRefs.map((r) => [r.key, previous.current.get(r.key) ?? now]));
   }, [activeRefs]);
+  useEffect(() => {
+    previous.current = observed;
+  }, [observed]);
   let children: Map<string, number> | undefined;
   function since(a: Agent) {
     const snapshot = stamp(a.ref);
     const waiting = a.status === "idle" && (live.waiting.has(a.ref.key) || !!snapshot?.waiting);
-    if (waiting && !snapshot?.startedAt && !snapshot?.prompt) {
+    if (waiting) {
       children ??= childStarts(
         live.running.map((r) => ({ key: r.key, startedAt: stamp(r)?.startedAt })),
         live.parentOf,
@@ -290,8 +293,9 @@ export function useBoard() {
       snapshot,
       waiting,
       children?.get(a.ref.key),
-      observed.current.get(a.ref.key) ?? Date.now(),
+      observed.get(a.ref.key),
       a.lastActivityAt,
+      items[agentKey(a.ref)],
     );
   }
   function deadline(ref: AgentRef) {

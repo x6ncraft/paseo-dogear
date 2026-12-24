@@ -40,7 +40,7 @@ Each decision is keyed to `(hostId, agentId, lastUserMessageAt)`. Because readin
 | --- | --- |
 | Existing or newly finished chat with no decision for this turn | **Inbox** |
 | Open, read, rename, or revisit | Unchanged |
-| Agent starting, running, running background work, or waiting on a same-workspace subagent | **Active** (with live elapsed timer) |
+| Agent starting, running, running background work, or waiting on a same-workspace subagent | **Active** (with elapsed task time) |
 | Question, plan confirmation (**Needs input**), or permission request (**Approval**) | **Inbox** (highlighted, even if snoozed or on a hidden subagent) |
 | **Fold for later** until a chosen return time | **Later**, then automatically back to **Inbox** |
 | **Mark done** for the current turn | **Done** (native Paseo read state untouched) |
@@ -49,7 +49,8 @@ Each decision is keyed to `(hostId, agentId, lastUserMessageAt)`. Because readin
 ### Human-in-the-loop & live activity
 
 - **Blocked turns surface immediately** When an agent asks a question, waits for plan confirmation (**Needs input**), or requests tool permission (**Approval**), Dogear highlights the chat in **Inbox**. **Time queued** and **Recent activity** put these chats and errors first. Even snoozed chats and otherwise hidden subagents surface until you respond, and completion actions lock so a blocked turn cannot be checked off by mistake.
-- **Live activity** **Active** tracks live elapsed time for the current turn. A running subagent keeps its ancestor chain in **Active** within the same workspace even while subagents are hidden. Cross-workspace activity only keeps a parent active when Paseo reports a wait.
+- **Task timing** **Active** counts from the time you sent the request, including time spent waiting for subagents. When the agent resumes, the timer keeps running. If you add instructions mid-turn, the timer keeps the earlier start. Automatic runs after **Done** or **Later** and chats without a user request use the current run’s start time.
+- **Waiting for subagents** A running subagent keeps its ancestor chain in **Active** within the same workspace even while subagents are hidden. Cross-workspace activity only keeps a parent active when Paseo reports a wait.
 
 ### Grouping, steady order & direct drag
 

@@ -6,7 +6,7 @@ All notable changes to **Dogear** are documented in this file.
 
 ### Added
 - **Human-in-the-loop surfacing** Distinguish pending questions and plan confirmations (**Needs input**) from permission prompts (**Approval**), highlight blocked chats in **Inbox** even when snoozed or running inside a hidden subagent, and lock completion actions until resolved.
-- **Live Active tracking** Show live elapsed turn durations in **Active** and keep parent chats active while same-workspace subagents or host background tasks are still running.
+- **Live Active tracking** Track elapsed task time across turns in **Active** and keep parent chats active while same-workspace subagents or host background tasks are still running.
 - **Flexible Display popover** Group chats by **Workspace** (default), **Project** (with **No project** fallback), or **None**. Sort by steady **Time queued** (default), **Recent activity**, or **Manual**. Filter by **Host** and toggle **Show subagents** while keeping cross-workspace and orphaned child chats visible by default.
 - **Direct reordering across devices** Drag whole chat rows, workspace headings, or project headings on desktop (or use `Alt+↑` / `Alt+↓`) with automatic freeze-to-Manual and separate workspace/project group ranks synced through the host board. Reorder via **Move to top**, **Move up**, and **Move down** in the mobile action sheet.
 - **Hover inspection cards** Pause over workspace headings or chat titles on desktop to inspect full titles, models, hosts, branches, shortened paths, and pending request titles without adding row clutter.

@@ -1,3 +1,5 @@
+import type { Decision } from "./state.ts";
+
 type ClockLabels = { seconds: string; minutes: string; hours: string; remainder: string };
 
 export function duration(ms: number, units: ClockLabels) {
@@ -21,14 +23,14 @@ export function activeSince(
   child: number | undefined,
   observed: number | undefined,
   lastActivityAt: string,
+  mark?: Decision,
 ) {
-  return (
-    time(stamp?.startedAt) ??
-    (waiting ? (time(stamp?.prompt) ?? child) : undefined) ??
-    observed ??
-    time(lastActivityAt) ??
-    Date.now()
-  );
+  const turn = time(stamp?.startedAt);
+  // A wake-up starts a new turn, while steering updates the prompt mid-turn.
+  // An already handled prompt belongs to an earlier task on automatic runs.
+  const prompt = mark && mark.prompt === stamp?.prompt ? undefined : time(stamp?.prompt);
+  if (prompt !== undefined) return turn === undefined ? prompt : Math.min(prompt, turn);
+  return turn ?? (waiting ? child : undefined) ?? observed ?? time(lastActivityAt) ?? Date.now();
 }
 
 // Propagate only real turn starts, stopping at workspace boundaries and cycles.

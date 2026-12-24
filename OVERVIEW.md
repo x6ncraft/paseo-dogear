@@ -7,7 +7,7 @@ Choose **Dogear** at the top of the sidebar, under **Settings → Sidebar → Si
 On desktop, hover over a chat to reveal its actions. Pause over the title to see the model, host, directory and the title of any pending request. Hover over a workspace heading for its project, host, branch and directory. On a phone, tap the ellipsis beside the chat. The Dogear pill above the composer appears only in chats on the installation host. Use the sidebar to manage chats on other hosts.
 
 - **Fold for later** moves a chat to **Later** until your chosen time. It returns to **Inbox** while the sidebar is open or when you next open it. Chats awaiting an answer or plan confirmation (**Needs input**) or a permission grant (**Approval**) stay highlighted in **Inbox** and cannot be folded or marked done until resolved, even if they were snoozed or belong to a hidden subagent.
-- **Mark done** completes the current turn and preserves Paseo’s read state. Ask a follow-up and the chat moves to **Active** with a live elapsed timer while the agent works, then back to **Inbox** when it answers.
+- **Mark done** closes the current request and preserves Paseo’s read state. Ask a follow-up and the chat moves to **Active**, then back to **Inbox** when the agent answers. The timer starts when you send the request and keeps counting while the agent waits for subagents and resumes work.
 - **Move to Inbox** brings a chat back from **Later** or **Done**. The sidebar offers **Undo** for eight seconds after a change.
 
 ## Display

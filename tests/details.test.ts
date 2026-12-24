@@ -34,15 +34,50 @@ test("active durations use clock time in both languages and clamp clock skew", (
   }
 });
 const iso = (n: number) => new Date(n).toISOString();
-test("active turn timestamp wins; waiting falls back to prompt, child, observation then activity", () => {
-  const start = { startedAt: iso(50), prompt: iso(30) };
-  assert.equal(activeSince(start, true, 60, 70, iso(80)), 50);
-  assert.equal(activeSince({ ...start, startedAt: null }, true, 60, 70, iso(80)), 30);
-  assert.equal(activeSince({ ...start, startedAt: null }, false, 60, 70, iso(80)), 70);
-  assert.equal(activeSince({ startedAt: null, prompt: "invalid" }, true, 60, 70, iso(80)), 60);
+test("an open request keeps the same clock through a child wait and new turns", () => {
+  const prompt = iso(0);
+  const start = (startedAt: string | null, waiting: boolean) =>
+    activeSince({ startedAt, prompt }, waiting, 60_000, 120_000, iso(180_000));
+  assert.equal(start(iso(500), false), 0);
+  assert.equal(start(null, true), 0);
+  assert.equal(start(null, false), 0);
+  assert.equal(duration(900_000 - start(iso(900_000), false), en), "15m");
+  assert.equal(start(iso(960_000), false), 0);
+});
+
+test("steering an active turn preserves its earlier start", () => {
+  const stamp = { startedAt: iso(10), prompt: iso(30) };
+  assert.equal(activeSince(stamp, false, undefined, 40, iso(50)), 10);
+});
+
+test("automatic work ignores a matching done or later prompt until the user asks again", () => {
+  const prompt = iso(10);
+  const day = 86_400_000;
+  const turn = { startedAt: iso(day), prompt };
+  const wait = { startedAt: null, prompt };
+  for (const until of [null, 2 * day]) {
+    const mark = { prompt, until, error: false };
+    const observed = day + 90;
+    const activity = iso(day + 100);
+    assert.equal(activeSince(turn, false, undefined, observed, activity, mark), day);
+    assert.equal(activeSince(wait, true, day + 60, observed, activity, mark), day + 60);
+    assert.equal(activeSince(wait, false, day + 60, observed, activity, mark), observed);
+    const followUp = { ...turn, prompt: iso(day - 50) };
+    assert.equal(activeSince(followUp, false, undefined, observed, activity, mark), day - 50);
+  }
+});
+
+test("promptless subagents use turn, waiting child, first observation, then activity", () => {
+  const stamp = { startedAt: null, prompt: null };
+  assert.equal(activeSince({ ...stamp, startedAt: iso(50) }, true, 60, 70, iso(80)), 50);
+  assert.equal(activeSince(stamp, true, 60, 70, iso(80)), 60);
+  assert.equal(activeSince(stamp, false, 60, 70, iso(80)), 70);
+  assert.equal(activeSince({ ...stamp, prompt: "invalid" }, true, 60, 70, iso(80)), 60);
+  assert.equal(activeSince({ startedAt: "invalid", prompt: iso(40) }, true, 60, 70, iso(80)), 40);
   assert.equal(activeSince(undefined, true, undefined, 70, iso(80)), 70);
   assert.equal(activeSince(undefined, false, undefined, undefined, iso(80)), 80);
 });
+
 test("the earliest same-workspace child anchors a wait, across nested helpers only", () => {
   const times = childStarts(
     [
