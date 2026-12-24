@@ -28,6 +28,13 @@ test("only a live parent on the same host and workspace hides a child", () => {
   assert.equal(visible(child, parents, true), true);
   assert.equal(visible({ ...child, background: true }, parents, true), false);
 });
+test("same-workspace children surface for input, but background helpers stay hidden", () => {
+  for (const input of ["question", "permission"] as const) {
+    assert.equal(visible(child, parents, false, input), true);
+    assert.equal(visible({ ...child, background: true }, parents, false, input), false);
+  }
+  assert.equal(visible(child, parents, false), false);
+});
 test("a child launched into a different workspace or on another host remains visible", () => {
   assert.ok(visible(child, new Map([[child.parentAgent.key, "another"]]), false));
   assert.ok(visible({ ...child, parentAgent: ref("parent", "other") }, parents, false));
@@ -79,6 +86,23 @@ const compare = (sort: "queued" | "recent" | "manual", later = false) =>
     (x) => x.deadline,
     (x) => x.entered,
   );
+test("an already-read request takes priority in both automatic orders only", () => {
+  for (const sort of ["queued", "recent", "manual"] as const) {
+    const byInput = compareChats<typeof a>(
+      sort,
+      new Map([
+        [a.ref.key, 0],
+        [b.ref.key, 1],
+      ]),
+      false,
+      (x) => x.deadline,
+      (x) => x.entered,
+      (x) => (x === b ? "question" : undefined),
+    );
+    const first = [a, b].sort(byInput)[0];
+    assert.equal(first, sort === "manual" ? a : b);
+  }
+});
 test("read and rename cannot change queue order, recent uses activity, both prioritize urgent work", () => {
   const initial = [a, b, c, urgent, broken];
   assert.deepEqual([...initial].sort(compare("queued")), [broken, urgent, c, b, a]);

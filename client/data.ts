@@ -9,7 +9,7 @@ import {
 } from "@getpaseo/plugin/client";
 import { useToast } from "@getpaseo/plugin/client/ui";
 import type { PluginAgentSnapshot } from "@getpaseo/plugin";
-import { useQueries } from "@tanstack/react-query";
+import { useQueries, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { board, display, type Display } from "../shared/board";
 import {
@@ -17,6 +17,9 @@ import {
   apply,
   canUndo,
   busy,
+  inputOf,
+  pendingInput,
+  type InputKind,
   reverse,
   stateOf,
   waitingParents,
@@ -34,18 +37,26 @@ import {
   visible,
   reorder,
 } from "../shared/order";
+import { activeSince, childStarts } from "../shared/activity";
 import { useWords } from "./i18n";
 
 export type Agent = PluginAgentSnapshot;
 
-// UI snapshots lack lastUserMessageAt. Keep just that timestamp and actionable flags in the cache.
-// Never read the transcript or compare a read-dependent update timestamp with a decision.
+type Stamp = {
+  startedAt: string | null;
+  prompt: string | null;
+  error: boolean;
+  blocked: boolean;
+  waiting: boolean;
+  input?: InputKind;
+  inputTitle?: string;
+};
+
+// UI snapshots omit prompt timestamps and outstanding requests. Keep only the
+// request category and first title in memory, never the tools' arguments or chat.
 async function readStamps(host: string, signal: AbortSignal) {
   const api = getPaseoClient(host);
-  const stamps: Record<
-    string,
-    { prompt: string | null; error: boolean; blocked: boolean; waiting: boolean }
-  > = {};
+  const stamps: Record<string, Stamp> = {};
   let cursor: string | undefined;
   const seen = new Set<string>();
   do {
@@ -57,14 +68,15 @@ async function readStamps(host: string, signal: AbortSignal) {
     for (const { agent } of res.entries) {
       if (agent.archivedAt) continue;
       const waiting = (agent.waitingOn ?? 0) > 0;
+      const input = pendingInput(agent.pendingPermissions);
       stamps[agent.id] = {
+        input,
+        startedAt: agent.activeTurn?.startedAt ?? null,
+        inputTitle: agent.pendingPermissions?.[0]?.title,
         waiting,
         prompt: agent.lastUserMessageAt ?? null,
         error: agent.status === "error" || agent.attentionReason === "error",
-        blocked:
-          busy(agent, waiting) ||
-          agent.attentionReason === "permission" ||
-          !!agent.pendingPermissions?.length,
+        blocked: busy(agent, waiting) || !!inputOf(agent, input),
       };
     }
     cursor = res.pageInfo.hasMore ? (res.pageInfo.nextCursor ?? undefined) : undefined;
@@ -85,8 +97,56 @@ function useLiveWork() {
   });
   const parentOf = new Map<string, string>();
   for (const g of links) for (const child of g.items) parentOf.set(child.key, g.key);
-  const active = new Set(useAgents({ where: (a) => !a.background && busy(a) }).map((r) => r.key));
-  return { workspaceOf, active, waiting: waitingParents(active, parentOf, workspaceOf) };
+  const running = useAgents({ where: (a) => !a.background && busy(a) });
+  const active = new Set(running.map((r) => r.key));
+  const activeByHost = new Map<string, string[]>();
+  for (const ref of running) {
+    const ids = activeByHost.get(ref.hostId);
+    if (ids) ids.push(ref.id);
+    else activeByHost.set(ref.hostId, [ref.id]);
+  }
+  const permissions = useAgents({
+    where: (a) => !a.background && a.attentionReason === "permission",
+    groupBy: (a) => a.hostId,
+  });
+  return {
+    workspaceOf,
+    parentOf,
+    running,
+    active,
+    activeByHost,
+    permissions,
+    waiting: waitingParents(active, parentOf, workspaceOf),
+  };
+}
+
+// Requests may arrive or clear with no change to the visible agent snapshot.
+// Re-read the host on either event: resolving one request can leave others open.
+function usePermissionEvents(hosts: ReturnType<typeof useHosts>) {
+  const cache = useQueryClient();
+  useEffect(() => {
+    const subscriptions = hosts
+      .filter((h) => h.status === "online")
+      .map(({ serverId }) => {
+        const sub = getPaseoClient(serverId).observeEvents([
+          "agent_permission_request",
+          "agent_permission_resolved",
+        ]);
+        sub.subscribe({
+          snapshot: () => {},
+          update: () => {
+            void cache.resetQueries({ queryKey: ["dogear", "requests", serverId] });
+          },
+        });
+        return sub;
+      });
+    return () => {
+      for (const sub of subscriptions)
+        void sub.release().catch(() => {
+          /* host disconnected */
+        });
+    };
+  }, [hosts, cache]);
 }
 
 const empty: Items = {};
@@ -98,6 +158,7 @@ export function useBoard() {
   const live = useLiveWork();
   const toast = useToast();
   const hosts = useHosts();
+  usePermissionEvents(hosts);
   const online = hosts.filter((h) => h.status === "online");
   const items = settings.status === "ready" ? settings.values.items : empty;
   const [now, setNow] = useState(Date.now);
@@ -111,8 +172,8 @@ export function useBoard() {
     const id = setTimeout(() => setUndo(null), Math.max(0, undo.expires - Date.now()));
     return () => clearTimeout(id);
   }, [undo]);
-  // The first (newest) quiet agent in each group provides the invalidation key.
-  // This avoids polling during streaming and still picks up completions on other devices.
+  // Quiet timestamps track completions. Busy membership and permission IDs
+  // catch handoffs without fetching an entire directory for every streamed token.
   const versions = useAgents({
     where: (a) => !a.background && !busy(a),
     orderBy: ["updatedAt", "desc"],
@@ -121,13 +182,26 @@ export function useBoard() {
   const snapshots = useQueries({
     queries: online.map((h) => {
       const v = versions.find((g) => g.key === h.serverId);
+      const running = live.activeByHost.get(h.serverId);
+      const permissions = live.permissions
+        .find((g) => g.key === h.serverId)
+        ?.items.map((r) => r.id);
       return {
-        queryKey: ["dogear", "requests", h.serverId, v?.title, v?.items.length],
+        queryKey: [
+          "dogear",
+          "requests",
+          h.serverId,
+          v?.title,
+          v?.items.length,
+          running,
+          permissions,
+        ],
         queryFn: ({ signal }: { signal: AbortSignal }) => readStamps(h.serverId, signal),
         retry: 1,
         staleTime: 20000,
-        gcTime: 30000,
-        refetchInterval: 120000,
+        // An old attention signature can recur as soon as a request is answered.
+        gcTime: 0,
+        refetchInterval: running || permissions ? 15000 : 120000,
       };
     }),
   });
@@ -147,6 +221,9 @@ export function useBoard() {
     const data = q.data ?? (forDisplay && q.isPending ? recent.current.get(ref.hostId) : undefined);
     return data?.[ref.id];
   }
+  function input(a: Agent) {
+    return inputOf(a, stamp(a.ref, true)?.input);
+  }
   function lane(a: Agent): Lane {
     const snapshot = stamp(a.ref, true);
     return stateOf(
@@ -155,6 +232,34 @@ export function useBoard() {
       snapshot?.prompt,
       now,
       live.waiting.has(a.ref.key) || snapshot?.waiting,
+      snapshot?.input,
+    );
+  }
+  // Record starts even while the sidebar is on another tab. Activity timestamps
+  // change during streaming and cannot anchor a stopwatch.
+  const activeRefs = useAgents({ where: (a) => !a.background && lane(a) === "running" });
+  const observed = useRef(new Map<string, number>());
+  useEffect(() => {
+    const now = Date.now();
+    observed.current = new Map(activeRefs.map((r) => [r.key, observed.current.get(r.key) ?? now]));
+  }, [activeRefs]);
+  let children: Map<string, number> | undefined;
+  function since(a: Agent) {
+    const snapshot = stamp(a.ref, true);
+    const waiting = a.status === "idle" && (live.waiting.has(a.ref.key) || !!snapshot?.waiting);
+    if (waiting && !snapshot?.startedAt && !snapshot?.prompt) {
+      children ??= childStarts(
+        live.running.map((r) => ({ key: r.key, startedAt: stamp(r, true)?.startedAt })),
+        live.parentOf,
+        live.workspaceOf,
+      );
+    }
+    return activeSince(
+      snapshot,
+      waiting,
+      children?.get(a.ref.key),
+      observed.current.get(a.ref.key) ?? Date.now(),
+      a.lastActivityAt,
     );
   }
   function deadline(ref: AgentRef) {
@@ -214,7 +319,13 @@ export function useBoard() {
         continue;
       }
       const current = stamp(ref);
-      if (!current || current.blocked || live.active.has(ref.key) || live.waiting.has(ref.key)) {
+      if (
+        !current ||
+        current.blocked ||
+        live.active.has(ref.key) ||
+        live.waiting.has(ref.key) ||
+        live.permissions.some((g) => g.items.some((r) => r.key === ref.key))
+      ) {
         if (snapshots[online.findIndex((h) => h.serverId === ref.hostId)]?.isPending)
           toast.show(t("wait"));
         else {
@@ -244,6 +355,9 @@ export function useBoard() {
     entered,
     now,
     lane,
+    since,
+    input,
+    inputTitle: (ref: AgentRef) => stamp(ref, true)?.inputTitle,
     deadline,
     move,
     undo,
@@ -267,7 +381,7 @@ export function useBoard() {
 export type Board = ReturnType<typeof useBoard>;
 
 const defaults = display.schema.parse({});
-export function useVisibility({ workspaceOf }: Board) {
+export function useVisibility({ workspaceOf, input }: Board) {
   const settings = useSettings(display);
   const options = settings.status === "ready" ? settings.values : defaults;
   const toast = useToast(),
@@ -284,7 +398,7 @@ export function useVisibility({ workspaceOf }: Board) {
     options,
     change,
     ready: settings.status === "ready" && !settings.saving,
-    includes: (a: Agent) => visible(a, workspaceOf, options.helpers),
+    includes: (a: Agent) => visible(a, workspaceOf, options.helpers, input(a)),
   };
 }
 
@@ -326,6 +440,7 @@ export function useListing(b: Board, lane: Lane) {
       lane === "later",
       (a) => b.deadline(a.ref),
       b.entered,
+      b.input,
     ),
   });
   const buckets = new Map<string, { workspace: WorkspaceRef; rows: AgentRef[] }>();
@@ -342,30 +457,8 @@ export function useListing(b: Board, lane: Lane) {
   const manual = options.sort === "manual";
   const keys = [...buckets.keys()];
   if (manual && options.grouping !== "noGrouping") manualGroups(keys, b.groupOrder);
-  // Hosts disambiguate names only within the visible lane, after filtering.
   const multiHost = !options.host && b.hosts.length > 1;
-  const names = useWorkspaces({
-    where: (w) =>
-      multiHost &&
-      options.grouping === "byWorkspace" &&
-      buckets.has(groupKey("byWorkspace", w.ref.key, "")),
-    groupBy: (w) => w.title || w.name || w.ref.id,
-  });
-  const ambiguous = new Set<string>();
-  for (const { items } of names) {
-    if (items.some((r) => r.hostId !== items[0].hostId))
-      for (const ref of items) ambiguous.add(ref.key);
-  }
-  const groups = keys.map((key, index) => {
-    const group = buckets.get(key)!;
-    const { workspace } = group;
-    const showHost =
-      multiHost &&
-      options.grouping === "byWorkspace" &&
-      (ambiguous.has(workspace.key) ||
-        workspace.hostId !== buckets.get(keys[index - 1])?.workspace.hostId);
-    return { key, ...group, showHost };
-  });
+  const groups = keys.map((key) => ({ key, ...buckets.get(key)! }));
 
   // A group move also freezes the chat order on first leaving automatic
   // sorting. A chat move captures the group positions too, even on old boards.

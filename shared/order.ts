@@ -1,5 +1,5 @@
 import type { PluginAgentSnapshot } from "@getpaseo/plugin";
-import { agentKey, isError, type Decision } from "./state.ts";
+import { agentKey, inputOf, isError, type InputKind, type Decision } from "./state.ts";
 
 type Relation = Pick<
   PluginAgentSnapshot,
@@ -15,10 +15,15 @@ export function parentKey(a: Relation) {
 
 // The live collection excludes archived agents. A parent reference alone cannot
 // tell us whether the parent is still visible or belongs to this workspace.
-export function visible(a: Relation, workspaceOf: ReadonlyMap<string, string>, helpers: boolean) {
+export function visible(
+  a: Relation,
+  workspaceOf: ReadonlyMap<string, string>,
+  helpers: boolean,
+  input?: InputKind,
+) {
   if (a.background) return false;
   const parent = parentKey(a);
-  return helpers || !parent || workspaceOf.get(parent) !== a.workspace.key;
+  return !!input || helpers || !parent || workspaceOf.get(parent) !== a.workspace.key;
 }
 
 export function queuedAt(
@@ -42,8 +47,9 @@ export function compareChats<T extends SortAgent>(
   later: boolean,
   deadline: (a: T) => number,
   entered: (a: T) => number,
+  input: (a: T) => InputKind | undefined = inputOf,
 ) {
-  const priority = (a: T) => Number(a.attentionReason === "permission" || isError(a));
+  const priority = (a: T) => Number(!!input(a) || isError(a));
   return (a: T, b: T) => {
     const x = a.ref.key,
       y = b.ref.key;

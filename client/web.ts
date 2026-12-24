@@ -1,6 +1,8 @@
 /// <reference lib="dom" />
-import { useEffect, useRef, useState, type RefObject } from "react";
+import { useContext, useEffect, useRef, useState, type RefObject } from "react";
 import { Platform, type View } from "react-native";
+
+import { Hints } from "./hints";
 
 export type DragSource = { key: string; clear?: () => void } | null;
 
@@ -24,16 +26,6 @@ export function useFocusWithin(ref: RefObject<View | null>) {
   return focused;
 }
 
-// Native browser tooltips keep secondary details available on non-draggable rows too.
-export function useTitle(ref: RefObject<View | null>, text: string | undefined) {
-  useEffect(() => {
-    if (!(Platform.OS === "web" && text && ref.current)) return;
-    const el = ref.current as unknown as HTMLElement;
-    el.title = text;
-    return () => el.removeAttribute("title");
-  }, [ref, text]);
-}
-
 // Web only. The time picker is a sibling. Capture the pointer origin because
 // dragstart targets the draggable ancestor even when an action was pressed.
 export function useDrag(
@@ -44,6 +36,7 @@ export function useDrag(
   move: (source: string, after: boolean) => void,
   step: (delta: -1 | 1) => void,
 ) {
+  const hints = useContext(Hints);
   const row = useRef<View>(null),
     trigger = useRef<View>(null);
   const [line, setLine] = useState<"top" | "bottom" | null>(null);
@@ -75,6 +68,7 @@ export function useDrag(
         return;
       }
       e.stopPropagation();
+      hints?.hide();
       source.current = { key };
       e.dataTransfer.effectAllowed = "move";
       e.dataTransfer.setData(channel, "1");
@@ -141,7 +135,7 @@ export function useDrag(
       target.removeEventListener("dragleave", leave);
       target.removeEventListener("drop", drop);
     };
-  }, [kind, source, key, enabled]);
+  }, [kind, source, key, enabled, hints]);
   return { row, trigger, line: enabled ? line : null };
 }
 

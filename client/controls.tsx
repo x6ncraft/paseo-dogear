@@ -3,7 +3,7 @@ import { Pressable, Text, View, type TextStyle } from "react-native";
 import { Icon } from "@getpaseo/plugin/client/ui";
 import type { PluginTheme } from "@getpaseo/plugin";
 import type { PluginIcon } from "@getpaseo/plugin/client";
-import { useActionHint, type Hint } from "./hints";
+import { useHint, type Hint } from "./hints";
 import { delays, due, type Lane } from "../shared/state";
 import { when, type Words } from "./i18n";
 
@@ -51,6 +51,9 @@ export function palette(theme: PluginTheme, compact: boolean) {
     normal,
     small,
     sectionLabel: { ...small, fontSize: sm, fontWeight: "500" } as const,
+    inputTint: light ? "rgba(123,93,57,0.06)" : "rgba(192,150,100,0.09)",
+    inputBadge: light ? "rgba(123,93,57,0.105)" : "rgba(192,150,100,0.14)",
+    errorBadge: light ? "rgba(157,67,59,0.09)" : "rgba(216,132,123,0.13)",
     sectionDetailOpacity: light ? 0.85 : 0.76,
     hit: compact ? 44 : desktopHit,
     rowHover: light ? "rgba(0,0,0,0.045)" : "rgba(255,255,255,0.06)",
@@ -78,7 +81,7 @@ export function Action({
   disabled?: boolean;
 }) {
   const { c, hit } = ui;
-  const tip = useActionHint(ui.compact ? undefined : hint);
+  const tip = useHint(ui.compact ? undefined : hint);
   const [hover, setHover] = useState(false);
   return (
     <Pressable

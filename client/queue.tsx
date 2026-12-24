@@ -4,7 +4,7 @@ import type { PluginSidebarViewProps } from "@getpaseo/plugin/client";
 import { Icon, ScrollView } from "@getpaseo/plugin/client/ui";
 import { lanes, type Lane } from "../shared/state";
 import { useBoard, useListing } from "./data";
-import { Action, Choice, actionInset, glyphs, palette, type UI } from "./controls";
+import { Action, Choice, glyphs, palette, type UI } from "./controls";
 import { mark, restingMark } from "./brand";
 import type { HeaderSlot } from "./header";
 import { Hints, useHints, SidebarFrame } from "./hints";
@@ -46,7 +46,7 @@ function LaneTab({
       style={({ pressed }) => ({
         flexGrow: 1,
         alignItems: "center",
-        height: ui.compact ? 40 : 32,
+        height: ui.compact ? 40 : 36,
         backgroundColor: pressed ? ui.rowPressed : "transparent",
       })}
     >
@@ -136,11 +136,13 @@ export function Queue({
   const hasFinished = grouped.some((g) => g.key === "done");
   const mount = useSyncExternalStore(header.subscribe, header.get);
   const controls = useRef<View>(null);
+  // Desktop chrome uses a 26px button with its center 22px from the edge.
+  const headerUI = ui.compact ? ui : { ...ui, hit: 26 };
   const actions = (
     <Hints.Provider value={hints.controller}>
       <View ref={controls} style={{ flexDirection: "row", gap: 2 }}>
         <Action
-          ui={ui}
+          ui={headerUI}
           label={t("display")}
           hint={{ title: t("displayHint") }}
           icon="Settings2"
@@ -148,7 +150,7 @@ export function Queue({
           onPress={() => showDisplay(!display)}
         />
         <Action
-          ui={ui}
+          ui={headerUI}
           label={t("aside")}
           hint={{ title: t("aside") }}
           icon="ChevronsUp"
@@ -171,7 +173,7 @@ export function Queue({
             alignItems: "center",
             gap: 8,
             paddingLeft: 8,
-            paddingRight: ui.compact ? 8 : 8 - actionInset,
+            marginRight: ui.compact ? 8 : 1,
             minHeight: ui.compact ? 44 : 28,
             marginBottom: 7,
           }}
@@ -247,7 +249,7 @@ export function Queue({
           onScroll={() => hints.controller.hide()}
           style={{ flex: 1, marginHorizontal: -8 }}
           keyboardShouldPersistTaps="handled"
-          contentContainerStyle={{ paddingHorizontal: 8, paddingTop: 4, paddingBottom: 20 }}
+          contentContainerStyle={{ paddingHorizontal: 8, paddingTop: 12, paddingBottom: 20 }}
         >
           {groups.map(({ key, ...g }, groupIndex) => (
             <Section

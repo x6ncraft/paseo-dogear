@@ -30,20 +30,20 @@ Connect the same installation host on each device for shared decisions. The queu
 | Existing or newly finished chat with no decision | Inbox |
 | Read, rename or revisit | Same lane |
 | Agent starting, running or waiting on a task | Active |
-| Approval requested | Inbox, even if snoozed |
+| Answer, plan confirmation or approval requested | Inbox, even if snoozed |
 | Fold for later and choose a return time | Later, then Inbox |
 | Check off a chat | Done until you reopen it or ask a new question |
 | New prompt after completion | Active during the turn, then Inbox |
 
-A running subagent keeps its parents in **Active** within the same workspace, even when the subagent is hidden. Background work and waits reported by the host also count. A child in another workspace does not activate its parent on its own. Approval requests and new errors still surface in **Inbox**.
+A running subagent keeps its parents in **Active** within the same workspace, even when the subagent is hidden. Background work and waits reported by the host also count. A child in another workspace does not activate its parent on its own. **Active** shows elapsed time for the running turn. When no start time is available, waiting chats use the prompt time or the earliest running child’s start in the same workspace. The client otherwise measures from first observation. Questions, confirmations and approvals stay highlighted in **Inbox** until resolved, even on hidden subagents. New errors also surface there.
 
 ## Organize the queue
 
-**Display** defaults to **Workspace** with one line per chat. On multi-host lists, the first heading, host changes and ambiguous workspace names show the host. Collapse a group to see its count. Hover over a chat title on desktop for the model and host. **Project** and **None** show the workspace below the title. On desktop, change multiple settings and press `Esc` or click outside to dismiss the menu.
+**Display** defaults to **Workspace** with one line per chat. Every workspace heading shows its host on multi-host lists. A single-host filter hides those labels. Collapse a group to see its count. Hover over a chat title on desktop for the full title, model, host, directory and pending request title. Hover over a workspace for its project, host, branch and directory. **Project** and **None** show the workspace below the title. On desktop, change multiple settings and press `Esc` or click outside to dismiss the menu.
 
 Filter by **Host** or enable **Show subagents** to include chats with a live parent in the same workspace. Chats from other workspaces or hosts and those with an archived parent appear by default. The launcher uses the same filters.
 
-**Time queued** uses the latest user prompt time or the time a snooze expired. Reading or renaming leaves the chat in place. **Recent activity** follows the most recent activity. Both show approvals and errors first and sort **Later** by the next deadline.
+**Time queued** uses the latest user prompt time or the time a snooze expired. Reading or renaming leaves the chat in place. **Recent activity** follows the most recent activity. Both show input requests, approvals and errors first and sort **Later** by the next deadline.
 
 On desktop, drag a workspace heading, project heading or chat, or focus it and press `Alt+↑` or `Alt+↓`. The first move preserves the current order and switches to **Manual**. Workspace and project orders are saved separately. Chats move within their group or across the flat list. New groups and chats appear first. On phones, choose **Manual** and use the ellipsis to move a chat up, down or to the top.
 

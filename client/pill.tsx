@@ -16,7 +16,7 @@ export function ReviewPill({ agentId, openPopover }: PluginComposerPillItemProps
   const { includes } = useVisibility(b);
   if (!a || !includes(a) || b.unavailable) return null;
   const lane = b.lane(a);
-  if (lane === "running" || a.attentionReason === "permission") return null;
+  if (lane === "running" || b.input(a)) return null;
   return (
     <ComposerPill
       icon={glyphs[lane]}
@@ -33,14 +33,17 @@ function ReviewMenu({ agentId, layout, theme, close }: PluginComposerPillPopover
     { t } = b;
   if (!a) return null;
   const lane = b.lane(a);
+  const input = b.input(a);
   return (
     <ScrollView contentContainerStyle={{ padding: 9 }}>
       <View style={{ minWidth: layout.compact ? 0 : 212 }}>
         <Text numberOfLines={1} style={[ui.small, { margin: 7 }]}>
           {a.title || t("untitled")}
         </Text>
-        {lane === "running" || a.attentionReason === "permission" ? (
-          <Text style={ui.normal}>{t(lane)}</Text>
+        {lane === "running" || input ? (
+          <Text style={ui.normal}>
+            {input ? t(input === "question" ? "needsInput" : "approve") : t(lane)}
+          </Text>
         ) : (
           <Decisions
             ui={ui}

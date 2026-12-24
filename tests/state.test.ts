@@ -8,6 +8,7 @@ import {
   delays,
   due,
   isError,
+  pendingInput,
   lanes,
   reverse,
   stateOf,
@@ -140,6 +141,21 @@ describe("review queue", () => {
       ["d", "b"],
     ]);
     assert.deepEqual(waitingParents(new Set(["a", "d"]), links, workspaces), new Set(["b", "c"]));
+  });
+
+  test("unanswered requests outrank running, waiting, done and later after attention clears", () => {
+    const running = { ...idle, status: "running" };
+    for (const kind of ["question", "plan", "tool", "mode", "other"]) {
+      const input = pendingInput([{ kind }]);
+      assert.equal(input, kind === "question" || kind === "plan" ? "question" : "permission");
+      for (const mark of [undefined, done, later]) {
+        assert.equal(stateOf(running, mark, first, now, true, input), "inbox");
+        assert.equal(stateOf(idle, mark, first, now, false, input), "inbox");
+      }
+    }
+    assert.equal(pendingInput([{ kind: "tool" }, { kind: "plan" }]), "question");
+    assert.equal(stateOf(running, later, first, now, false, pendingInput([])), "running");
+    assert.equal(stateOf(idle, later, first, now, false, pendingInput(null)), "later");
   });
 
   test("permission requests override activity and every prior decision", () => {

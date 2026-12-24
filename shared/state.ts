@@ -14,6 +14,21 @@ export type Signal = {
 export type Change = { key: string; value?: Decision };
 export const lanes: Lane[] = ["inbox", "running", "later", "done"];
 
+export type InputKind = "question" | "permission";
+
+// A plan confirmation needs a response just like a question. Mixed requests
+// stay in this category until the last question or plan has been answered.
+export function pendingInput(requests?: readonly { kind: string }[] | null): InputKind | undefined {
+  if (!requests?.length) return;
+  return requests.some((r) => r.kind === "question" || r.kind === "plan")
+    ? "question"
+    : "permission";
+}
+
+export function inputOf(a: { attentionReason?: string | null }, pending?: InputKind) {
+  return pending ?? (a.attentionReason === "permission" ? "permission" : undefined);
+}
+
 export function isError(a: Signal) {
   return a.status === "error" || a.attentionReason === "error";
 }
@@ -56,8 +71,9 @@ export function stateOf(
   prompt: string | null | undefined,
   now: number,
   waiting = false,
+  pending?: InputKind,
 ): Lane {
-  if (a.attentionReason === "permission") return "inbox";
+  if (inputOf(a, pending)) return "inbox";
   if (busy(a, waiting) && !isError(a)) return "running";
   if (!mark || (isError(a) && !mark.error)) return "inbox";
   // Reading and renaming change updatedAt. Only a new human prompt invalidates a decision.

@@ -6,13 +6,17 @@ import {
   useRef,
   useState,
   type ReactNode,
+  type RefObject,
 } from "react";
 import { Text, View } from "react-native";
 import type { UI } from "./controls";
 
-export type Hint = { title: string; detail?: string };
+export type Hint = { title: string; detail?: string; directory?: string; request?: string };
 type Position = { top: number } | { bottom: number };
-type Controller = { show: (button: View, hint: Hint) => void; hide: (button?: View) => void };
+type Controller = {
+  show: (button: View, hint: Hint, delay?: number) => void;
+  hide: (button?: View) => void;
+};
 export const Hints = createContext<Controller | null>(null);
 
 // One non-interactive layer outside the scroll view. The first and last rows can show
@@ -30,7 +34,7 @@ export function useHints() {
       owner = null;
       setTip(null);
     }
-    function show(button: View, hint: Hint) {
+    function show(button: View, hint: Hint, delay = 230) {
       hide();
       owner = button;
       timer = setTimeout(() => {
@@ -40,13 +44,13 @@ export function useHints() {
             const offset = y - top;
             if (offset > height) return;
             const position =
-              offset + h + 108 < height
+              offset + h + (hint.directory ? 155 : 108) < height || offset < (height - h) / 2
                 ? { top: Math.max(2, offset + h + 5) }
                 : { bottom: height - offset + 5 };
             setTip({ ...hint, ...position });
           });
         });
-      }, 230);
+      }, delay);
     }
     return { show, hide };
   }, []);
@@ -78,14 +82,14 @@ export function SidebarFrame({
               zIndex: 20,
               ...("top" in tip ? { top: tip.top } : { bottom: tip.bottom }),
               maxWidth: "92%",
-              width: tip.detail ? 230 : undefined,
+              width: tip.directory ? 274 : tip.detail ? 230 : undefined,
               paddingVertical: tip.detail ? 9 : 6,
               paddingHorizontal: 9,
               backgroundColor: ui.c.surface0,
               borderColor: ui.c.border,
               borderWidth: 0.5,
               borderRadius: 7,
-              gap: 1,
+              gap: tip.directory ? 3 : 1,
             }}
           >
             <Text style={[ui.small, { color: ui.c.foreground, fontWeight: "600" }]}>
@@ -94,6 +98,10 @@ export function SidebarFrame({
             {tip.detail ? (
               <Text style={[ui.small, { color: ui.c.foregroundMuted }]}>{tip.detail}</Text>
             ) : null}
+            {tip.directory ? <Text style={ui.small}>{tip.directory}</Text> : null}
+            {tip.request ? (
+              <Text style={[ui.small, { color: ui.c.statusWarning }]}>{tip.request}</Text>
+            ) : null}
           </View>
         ) : null}
       </View>
@@ -101,17 +109,18 @@ export function SidebarFrame({
   );
 }
 
-export function useActionHint(hint?: Hint) {
-  const ref = useRef<View>(null);
+export function useHint(hint?: Hint, anchor?: RefObject<View | null>, delay?: number) {
+  const own = useRef<View>(null);
+  const ref = anchor ?? own;
   const controller = useContext(Hints);
   useEffect(() => {
     const button = ref.current;
     return () => {
       if (button) controller?.hide(button);
     };
-  }, [controller]);
+  }, [controller, ref, hint?.title, hint?.detail, hint?.directory, hint?.request]);
   const show = () => {
-    if (hint && ref.current) controller?.show(ref.current, hint);
+    if (hint && ref.current) controller?.show(ref.current, hint, delay);
   };
   const hide = () => {
     if (ref.current) controller?.hide(ref.current);

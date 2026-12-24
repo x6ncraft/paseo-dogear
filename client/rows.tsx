@@ -14,7 +14,10 @@ import { DecisionSheet } from "./menu";
 import { foldedClock } from "./brand";
 import { elapsed, when } from "./i18n";
 import type { Agent, Board } from "./data";
-import { useDrag, useFocusWithin, useTitle, type DragSource } from "./web";
+import { shortPath } from "../shared/path";
+import { useHint } from "./hints";
+import { Activity } from "./activity";
+import { useDrag, useFocusWithin, type DragSource } from "./web";
 
 type Context = Pick<PluginSidebarViewProps, "active" | "navigation"> & {
   ui: UI;
@@ -34,7 +37,6 @@ interface GroupProps {
   rows: readonly AgentRef[];
   workspace: WorkspaceRef;
   groupIndex: number;
-  showHost: boolean;
 }
 
 function InsertionLine({ edge, color }: { edge: "top" | "bottom" | null; color: string }) {
@@ -56,7 +58,7 @@ function InsertionLine({ edge, color }: { edge: "top" | "bottom" | null; color: 
   );
 }
 
-export function Section({ ctx, rows, workspace, groupIndex, showHost }: GroupProps) {
+export function Section({ ctx, rows, workspace, groupIndex }: GroupProps) {
   const { ui, b, grouped } = ctx,
     { c } = ui;
   const w = useWorkspace(workspace);
@@ -78,7 +80,21 @@ export function Section({ ctx, rows, workspace, groupIndex, showHost }: GroupPro
   const projectLabel = project ? w.projectDisplayName || project.id : b.t("noProject");
   const label = ctx.byWorkspace ? w?.title || w?.name || workspace.id : projectLabel;
   const host = b.hostName(workspace.hostId);
-  useTitle(drag.trigger, !ui.compact && ctx.byWorkspace ? label + " · " + host : undefined);
+  const tip = useHint(
+    !ui.compact && grouped
+      ? {
+          title: label,
+          detail: ctx.byWorkspace
+            ? [w?.projectDisplayName, host, w?.branch].filter(Boolean).join(" · ")
+            : project
+              ? host
+              : undefined,
+          directory: shortPath(ctx.byWorkspace ? w?.directory : w?.projectRootPath),
+        }
+      : undefined,
+    drag.trigger,
+    410,
+  );
   return (
     <View
       ref={drag.row}
@@ -92,9 +108,19 @@ export function Section({ ctx, rows, workspace, groupIndex, showHost }: GroupPro
           accessibilityLabel={label}
           accessibilityHint={b.t(open ? "hide" : "show")}
           accessibilityState={{ expanded: open }}
-          onHoverIn={() => setHover(true)}
-          onHoverOut={() => setHover(false)}
-          onPress={() => setOpen(!open)}
+          onHoverIn={() => {
+            setHover(true);
+            tip.show();
+          }}
+          onHoverOut={() => {
+            setHover(false);
+            tip.hide();
+          }}
+          onPressIn={tip.hide}
+          onPress={() => {
+            tip.hide();
+            setOpen(!open);
+          }}
           style={({ pressed }) => ({
             flexDirection: "row",
             alignItems: "center",
@@ -135,10 +161,13 @@ export function Section({ ctx, rows, workspace, groupIndex, showHost }: GroupPro
           >
             {label}
           </Text>
-          {showHost && (
+          {ctx.byWorkspace && ctx.multiHost && (
             <Text
               numberOfLines={1}
-              style={[ui.small, { maxWidth: "40%", opacity: ui.sectionDetailOpacity }]}
+              style={[
+                ui.small,
+                { maxWidth: "45%", flexShrink: 2, minWidth: 0, opacity: ui.sectionDetailOpacity },
+              ]}
             >
               {host}
             </Text>
@@ -197,33 +226,42 @@ function ChatBody({ a, ctx, rows, index, source }: ChatProps & { a: Agent }) {
     ? { index, count: rows.length, move: (to: number) => order(index, to) }
     : undefined;
   const w = useWorkspace(a.workspace);
-  const approval = a.attentionReason === "permission",
-    error = isError(a) && lane === "inbox";
+  const input = b.input(a);
+  const error = !input && isError(a) && lane === "inbox";
   const title = a.title?.trim() || t("untitled");
-  const tone = approval ? c.statusWarning : error ? c.statusDanger : c.foregroundMuted;
-  const hint = approval
-    ? t("approve")
+  const tone = input ? c.statusWarning : error ? c.statusDanger : c.foregroundMuted;
+  const hint = input
+    ? t(input === "question" ? "needsInput" : "approve")
     : error
       ? t("failed")
       : lane === "later"
         ? when(b.deadline(r), b.now, t)
         : elapsed(a.lastActivityAt, b.now, t);
-  const markable = !approval && lane !== "running";
+  const markable = !input && lane !== "running";
   const focused = useFocusWithin(drag.row);
   const reveal = !ui.compact && markable && (hover || focused || picker !== null);
   const [pressed, setPressed] = useState(false);
   const close = () => show(null);
   const host = b.hostName(r.hostId);
-  useTitle(
+  const tip = useHint(
+    !ui.compact && !picker
+      ? {
+          title,
+          detail: [a.model || a.provider, host].filter(Boolean).join(" · "),
+          directory: shortPath(a.cwd || w?.directory),
+          request: input ? b.inputTitle(r) : undefined,
+        }
+      : undefined,
     drag.trigger,
-    ui.compact ? undefined : [a.model || a.provider, host].filter(Boolean).join(" · "),
+    410,
   );
+  const iconSize = ui.compact ? 16 : 14;
   const context = ctx.byWorkspace
     ? ""
     : [w?.title || w?.name || a.workspace.id, ctx.multiHost ? host : null]
         .filter(Boolean)
         .join(" · ");
-  const minHeight = ui.compact ? 46 : ctx.byWorkspace ? 32 : 40;
+  const minHeight = ui.compact ? 46 : ctx.byWorkspace ? 30 : 40;
   return (
     <View>
       <View onPointerEnter={() => setHover(true)} onPointerLeave={() => setHover(false)}>
@@ -244,6 +282,32 @@ function ChatBody({ a, ctx, rows, index, source }: ChatProps & { a: Agent }) {
                   : "transparent",
           }}
         >
+          {input && (
+            <View
+              pointerEvents="none"
+              style={{
+                position: "absolute",
+                top: 0,
+                bottom: 0,
+                left: 0,
+                right: 0,
+                borderRadius: 6,
+                backgroundColor: ui.inputTint,
+              }}
+            >
+              <View
+                style={{
+                  position: "absolute",
+                  left: 1,
+                  width: 2.5,
+                  top: 5,
+                  bottom: 5,
+                  borderRadius: 2,
+                  backgroundColor: c.statusWarning,
+                }}
+              />
+            </View>
+          )}
           <InsertionLine edge={drag.line} color={c.foreground} />
           <Pressable
             ref={drag.trigger}
@@ -256,27 +320,59 @@ function ChatBody({ a, ctx, rows, index, source }: ChatProps & { a: Agent }) {
               paddingLeft: 8,
               minHeight,
             }}
-            onPressIn={() => setPressed(true)}
+            onHoverIn={tip.show}
+            onHoverOut={tip.hide}
+            onPressIn={() => {
+              tip.hide();
+              setPressed(true);
+            }}
             onPressOut={() => setPressed(false)}
             accessibilityRole="button"
             accessibilityLabel={title}
+            accessibilityHint={input || error ? hint : undefined}
             accessibilityState={{ selected }}
-            onPress={() => navigation.openAgent(r)}
+            onPress={() => {
+              tip.hide();
+              navigation.openAgent(r);
+            }}
           >
-            <View style={{ width: 16, marginBottom: context ? ui.small.lineHeight : 0 }}>
-              {approval || error ? (
-                <Icon name={approval ? "ShieldAlert" : "CircleAlert"} size={16} color={tone} />
+            <View
+              style={{
+                width: 16,
+                alignItems: "center",
+                opacity: input || error || selected || hover || focused || ui.compact ? 1 : 0.72,
+                marginBottom: context ? ui.small.lineHeight : 0,
+              }}
+            >
+              {input || error ? (
+                <Icon
+                  name={
+                    input === "question"
+                      ? "MessageCircleQuestion"
+                      : input
+                        ? "ShieldAlert"
+                        : "CircleAlert"
+                  }
+                  size={iconSize}
+                  color={tone}
+                />
               ) : (
                 <ProviderIcon
                   provider={a.provider}
                   hostId={r.hostId}
-                  size={16}
+                  size={iconSize}
                   color={selected ? c.foreground : c.foregroundMuted}
                 />
               )}
             </View>
             <View style={{ flex: 1, minWidth: 0 }}>
-              <View style={{ flexDirection: "row", alignItems: "baseline", gap: 6 }}>
+              <View
+                style={{
+                  flexDirection: "row",
+                  alignItems: lane === "running" ? "center" : "baseline",
+                  gap: 6,
+                }}
+              >
                 <Text
                   numberOfLines={1}
                   style={[
@@ -284,22 +380,36 @@ function ChatBody({ a, ctx, rows, index, source }: ChatProps & { a: Agent }) {
                     {
                       flex: 1,
                       minWidth: 0,
-                      fontWeight: selected || approval || error ? "600" : "500",
+                      fontWeight: selected || input || error ? "600" : "500",
                     },
                   ]}
                 >
                   {title}
                 </Text>
-                {!reveal && (
-                  <Text
-                    numberOfLines={1}
-                    style={[
-                      ui.small,
-                      { color: tone, maxWidth: "49%", fontVariant: ["tabular-nums"] },
-                    ]}
-                  >
-                    {hint}
-                  </Text>
+                {lane === "running" ? (
+                  <Activity since={b.since(a)} ui={ui} t={t} />
+                ) : (
+                  !reveal && (
+                    <Text
+                      numberOfLines={1}
+                      style={[
+                        ui.small,
+                        { color: tone, maxWidth: "49%", fontVariant: ["tabular-nums"] },
+                        (input || error) && {
+                          backgroundColor: input ? ui.inputBadge : ui.errorBadge,
+                          borderRadius: 999,
+                          overflow: "hidden",
+                          fontWeight: "500",
+                          fontSize: 11,
+                          lineHeight: 17,
+                          paddingHorizontal: 6,
+                          maxWidth: "65%",
+                        },
+                      ]}
+                    >
+                      {hint}
+                    </Text>
+                  )
                 )}
               </View>
               {!!context && (
