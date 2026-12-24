@@ -24,7 +24,16 @@ import {
   type Items,
   type Lane,
 } from "../shared/state";
-import { compareChats, parentKey, queuedAt, visible, reorder } from "../shared/order";
+import {
+  compareChats,
+  freezeOrder,
+  groupKey,
+  manualGroups,
+  parentKey,
+  queuedAt,
+  visible,
+  reorder,
+} from "../shared/order";
 import { useWords } from "./i18n";
 
 export type Agent = PluginAgentSnapshot;
@@ -161,22 +170,13 @@ export function useBoard() {
     for (const q of snapshots) void q.refetch();
   };
   const order = settings.status === "ready" ? settings.values.order : [];
-  async function saveOrder(
-    list: readonly AgentRef[],
-    group: readonly AgentRef[],
-    from: number,
-    to: number,
-  ) {
+  const groupOrder = settings.status === "ready" ? settings.values.groupOrder : [];
+  async function saveOrder(next: readonly string[], groups: readonly string[]) {
     if (settings.status !== "ready" || settings.saving) return false;
-    const next = reorder(
-      order,
-      list.map((a) => a.key),
-      group.map((a) => a.key),
-      from,
-      to,
+    const ok = await settings.save(
+      { ...settings.values, order: [...next], groupOrder: [...groups] },
+      settings.revision,
     );
-    if (next === order) return false;
-    const ok = await settings.save({ ...settings.values, order: [...next] }, settings.revision);
     if (!ok) {
       toast.error(t("writeError"));
       await settings.reload();
@@ -239,6 +239,7 @@ export function useBoard() {
     hosts,
     workspaceOf: live.workspaceOf,
     order,
+    groupOrder,
     saveOrder,
     entered,
     now,
@@ -327,21 +328,46 @@ export function useListing(b: Board, lane: Lane) {
       b.entered,
     ),
   });
-  const groups = new Map<string, { workspace: WorkspaceRef; rows: AgentRef[] }>();
+  const buckets = new Map<string, { workspace: WorkspaceRef; rows: AgentRef[] }>();
   for (const r of list) {
     const ws = workspaces.get(workspaceOf.get(r.key)!)!;
-    const key =
-      options.grouping === "byWorkspace"
-        ? ws.ref.key
-        : options.grouping === "byProject"
-          ? ws.project
-          : "all";
-    let g = groups.get(key);
+    const key = groupKey(options.grouping, ws.ref.key, ws.project);
+    let g = buckets.get(key);
     if (!g) {
       g = { workspace: ws.ref, rows: [] };
-      groups.set(key, g);
+      buckets.set(key, g);
     }
     g.rows.push(r);
   }
-  return { ...view, groups, list };
+  const manual = options.sort === "manual";
+  const keys = [...buckets.keys()];
+  if (manual && options.grouping !== "noGrouping") manualGroups(keys, b.groupOrder);
+  const groups = keys.map((key) => ({ key, ...buckets.get(key)! }));
+
+  // A group move also freezes the chat order on first leaving automatic
+  // sorting. A chat move captures the group positions too, even on old boards.
+  async function arrange(from: number, to: number, rows?: readonly AgentRef[]) {
+    if (!view.ready || b.saving || from === to) return;
+    const chats = list.map((r) => r.key);
+    const visibleGroups = options.grouping === "noGrouping" ? [] : keys;
+    let order: readonly string[] = b.order,
+      groupOrder: readonly string[] = b.groupOrder;
+    if (rows) {
+      order = reorder(
+        b.order,
+        chats,
+        rows.map((r) => r.key),
+        from,
+        to,
+      );
+      if (order === b.order) return;
+      if (visibleGroups.length) groupOrder = freezeOrder(b.groupOrder, visibleGroups);
+    } else {
+      groupOrder = reorder(b.groupOrder, visibleGroups, visibleGroups, from, to);
+      if (groupOrder === b.groupOrder) return;
+      if (!manual) order = freezeOrder(b.order, chats);
+    }
+    if ((await b.saveOrder(order, groupOrder)) && !manual) await view.change({ sort: "manual" });
+  }
+  return { ...view, groups, keys, arrange };
 }

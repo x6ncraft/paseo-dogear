@@ -12,12 +12,13 @@ test("v1 decisions and legacy per-lane device settings remain valid", () => {
   for (const grouping of ["byWorkspace", "byProject", "noGrouping"]) {
     assert.equal(display.schema.parse({ grouping }).grouping, grouping);
   }
-  assert.deepEqual(board.schema.parse({}), { items: {}, order: [] });
+  assert.deepEqual(board.schema.parse({}), { items: {}, order: [], groupOrder: [] });
   const items = { '["offline","same"]': { prompt: null, error: true, until: 123 } };
-  assert.deepEqual(board.schema.parse({ items }), { items, order: [] });
+  assert.deepEqual(board.schema.parse({ items }), { items, order: [], groupOrder: [] });
   assert.deepEqual(board.schema.parse({ items, order: Object.keys(items) }), {
     items,
     order: Object.keys(items),
+    groupOrder: [],
   });
 });
 

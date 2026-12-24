@@ -16,7 +16,7 @@ Open **Display** at the top right. Use Paseo’s search above the sidebar to fin
 
 - **By workspace** is the default. Select a workspace heading to collapse or expand its chats. Choose **By project** to group related workspaces together, with unassigned chats under **No project**. Choose **No grouping** for a flat list.
 - **Queue order** puts the newest requests and returning chats first. Reading and renaming leave them in place. **Recent activity** uses the latest activity time. Both prioritize approvals and errors, and show **Later** by earliest return time.
-- **Manual order** puts new, unranked chats first. On desktop, drag a chat row or focus it and press `Alt+↑` or `Alt+↓`. On phones, tap the ellipsis for **Move to top**, **Move up** and **Move down**. Moves stay within the current group.
+- Drag a workspace heading, project heading or chat on desktop, or focus it and press `Alt+↑` or `Alt+↓`. Moving an item switches to **Manual order** automatically. New groups and chats appear first. On phones, choose **Manual order** and tap a chat’s ellipsis for **Move to top**, **Move up** and **Move down** within its group.
 - Filter by host or include subagents whose parent is still in the same workspace. Chats started from another workspace or host and chats with archived parents appear by default.
 
 ## Devices and data
@@ -25,6 +25,6 @@ Use Paseo 0.22.4 or later on the client and daemon. Devices connected to the sam
 
 Return times use your device’s local clock. Automated runs with no new question keep the previous decision unless they request permission or produce a new error.
 
-Dogear reads chat, workspace and project summaries, host names, agent status, approval flags and the latest user prompt time. The installation host stores host and chat IDs, prompt timestamps, return times, error flags and the manual order. Each device stores grouping, sorting and filters.
+Dogear reads chat, workspace and project summaries, host names, agent status, approval flags and the latest user prompt time. The installation host stores host, chat, workspace and project IDs, prompt timestamps, return times, error flags and the manual order. Each device stores grouping, sorting and filters.
 
 Dogear never reads chat transcripts, connects to outside services, sends messages, grants permissions or archives chats.

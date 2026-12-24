@@ -2,26 +2,32 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { Platform, type View } from "react-native";
 
+export type DragSource = { key: string; clear?: () => void } | null;
+
 // Web only. The time picker is a sibling. Capture the pointer origin because
 // dragstart targets the draggable ancestor even when an action was pressed.
 export function useDrag(
-  source: RefObject<string | null>,
+  kind: "group" | "chat",
+  source: RefObject<DragSource>,
   key: string,
   enabled: boolean,
   move: (source: string, after: boolean) => void,
   step: (delta: -1 | 1) => void,
 ) {
   const row = useRef<View>(null),
-    chat = useRef<View>(null);
+    trigger = useRef<View>(null);
   const [line, setLine] = useState<"top" | "bottom" | null>(null);
   const latest = useRef({ move, step });
   latest.current = { move, step };
   useEffect(() => {
     if (!(Platform.OS === "web" && enabled)) return;
     const target = row.current as unknown as HTMLElement;
-    const body = chat.current as unknown as HTMLElement;
+    const body = trigger.current as unknown as HTMLElement;
     if (!target || !body) return;
-    target.draggable = true;
+    // Group drops span the whole section but only its heading is draggable.
+    const handle = kind === "group" ? body : target;
+    const channel = "application/x-dogear-" + kind;
+    handle.draggable = true;
     let allowed = false;
     function origin(e: PointerEvent) {
       allowed = e.button === 0 && (target === e.target || body.contains(e.target as Node));
@@ -39,13 +45,13 @@ export function useDrag(
         return;
       }
       e.stopPropagation();
-      source.current = key;
+      source.current = { key };
       e.dataTransfer.effectAllowed = "move";
-      e.dataTransfer.setData("application/x-dogear-reorder", "1");
+      e.dataTransfer.setData(channel, "1");
       e.dataTransfer.setDragImage(
-        target,
-        e.clientX - target.getBoundingClientRect().left,
-        target.offsetHeight / 2,
+        handle,
+        e.clientX - handle.getBoundingClientRect().left,
+        handle.offsetHeight / 2,
       );
     }
     function after(e: DragEvent) {
@@ -53,47 +59,60 @@ export function useDrag(
       return e.clientY >= rect.top + rect.height / 2;
     }
     function over(e: DragEvent) {
-      if (!source.current || source.current === key) return;
+      const active = source.current;
+      if (!active || active.key === key || !e.dataTransfer?.types.includes(channel)) return;
       e.preventDefault();
       e.stopPropagation();
-      if (e.dataTransfer) e.dataTransfer.dropEffect = "move";
+      e.dataTransfer.dropEffect = "move";
+      if (active.clear !== clearLine) {
+        active.clear?.();
+        active.clear = clearLine;
+      }
       setLine(after(e) ? "bottom" : "top");
+    }
+    function clearLine() {
+      setLine(null);
     }
     function leave(e: DragEvent) {
       if (!target.contains(e.relatedTarget as Node | null)) setLine(null);
     }
     function end() {
+      // Escape can finish the drag without sending dragleave to the last target.
+      source.current?.clear?.();
       source.current = null;
-      setLine(null);
     }
     function drop(e: DragEvent) {
-      const src = source.current;
-      if (!src) return;
+      const src = source.current?.key;
+      if (!src || !e.dataTransfer?.types.includes(channel)) return;
       e.preventDefault();
       e.stopPropagation();
       end();
       if (src !== key) latest.current.move(src, after(e));
     }
-    target.addEventListener("pointerdown", origin, true);
+    handle.addEventListener("pointerdown", origin, true);
     body.addEventListener("keydown", keydown);
-    target.addEventListener("dragstart", start);
-    target.addEventListener("dragend", end);
+    handle.addEventListener("dragstart", start);
+    handle.addEventListener("dragend", end);
     target.addEventListener("dragover", over);
     target.addEventListener("dragleave", leave);
     target.addEventListener("drop", drop);
     return () => {
-      if (source.current === key) source.current = null;
-      target.draggable = false;
-      target.removeEventListener("pointerdown", origin, true);
+      if (source.current?.key === key) end();
+      else if (source.current?.clear === clearLine) {
+        source.current.clear = undefined;
+        clearLine();
+      }
+      handle.draggable = false;
+      handle.removeEventListener("pointerdown", origin, true);
       body.removeEventListener("keydown", keydown);
-      target.removeEventListener("dragstart", start);
-      target.removeEventListener("dragend", end);
+      handle.removeEventListener("dragstart", start);
+      handle.removeEventListener("dragend", end);
       target.removeEventListener("dragover", over);
       target.removeEventListener("dragleave", leave);
       target.removeEventListener("drop", drop);
     };
-  }, [source, key, enabled]);
-  return { row, chat, line: enabled ? line : null };
+  }, [kind, source, key, enabled]);
+  return { row, trigger, line: enabled ? line : null };
 }
 
 // The sidebar covers only part of the desktop. Dismiss even for clicks beyond it.

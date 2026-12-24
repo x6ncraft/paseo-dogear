@@ -1,6 +1,14 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { compareChats, queuedAt, reorder, visible } from "../shared/order.ts";
+import {
+  compareChats,
+  freezeOrder,
+  groupKey,
+  manualGroups,
+  queuedAt,
+  reorder,
+  visible,
+} from "../shared/order.ts";
 import { agentKey } from "../shared/state.ts";
 function ref(id: string, hostId = "home") {
   return { id, hostId, key: agentKey({ id, hostId }), kind: "agent" as const };
@@ -124,4 +132,48 @@ test("reorder preserves other project slots, hidden rows, offline hosts and inac
     "hidden",
     "done",
   ]);
+});
+
+test("workspace, project and unassigned group ranks stay independent", () => {
+  const w = groupKey("byWorkspace", "shared", "shared");
+  const p = groupKey("byProject", "shared", "shared");
+  const none = groupKey("byProject", "other", "");
+  assert.deepEqual([w, p, none], ["w:shared", "p:shared", "p:"]);
+  const saved = [p, w, "w:offline", none, "w:b"];
+  assert.deepEqual(reorder(saved, [p, none], [p, none], 1, 0), [none, w, "w:offline", p, "w:b"]);
+  assert.deepEqual(manualGroups(["w:b", "w:new", w, "w:next"], saved), [
+    "w:new",
+    "w:next",
+    w,
+    "w:b",
+  ]);
+  assert.deepEqual(manualGroups([none, p], saved), [p, none]);
+});
+
+test("first move freezes the visible automatic order over previous manual ranks", () => {
+  const previous = ["b", "other2", "offline", "other1", "a"];
+  const visible = ["a", "other1", "new", "other2", "b"];
+  assert.deepEqual(freezeOrder(previous, visible), [
+    "a",
+    "other1",
+    "new",
+    "offline",
+    "other2",
+    "b",
+  ]);
+  assert.deepEqual(reorder(previous, visible, ["a", "new", "b"], 0, 2), [
+    "new",
+    "other1",
+    "b",
+    "offline",
+    "other2",
+    "a",
+  ]);
+  assert.deepEqual(freezeOrder(["w:b", "p:y", "w:a", "w:away"], ["w:a", "w:b"]), [
+    "w:a",
+    "p:y",
+    "w:b",
+    "w:away",
+  ]);
+  assert.equal(reorder(previous, visible, visible, -1, 2), previous);
 });

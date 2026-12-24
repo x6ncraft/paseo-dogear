@@ -43,7 +43,7 @@ Each tab groups chats **By workspace** by default. Click a group heading to coll
 
 **Queue order** uses the latest user prompt time or the time a snooze expired. Reading or renaming leaves the chat in place. **Recent activity** follows the most recent activity. Both show approvals and errors first and sort **Later** by the next deadline.
 
-In **Manual order**, drag a chat row on desktop or focus it and press `Alt+↑` or `Alt+↓`. On phones, use the ellipsis to move a chat up, down or to the top. Moves apply within the current workspace or project group, or across the flat list. New unranked chats precede ranked chats.
+On desktop, drag a workspace heading, project heading or chat, or focus it and press `Alt+↑` or `Alt+↓`. The first move preserves the current order and switches to **Manual order**. Workspace and project orders are saved separately. Chats move within their group or across the flat list. New groups and chats appear first. On phones, choose **Manual order** and use the ellipsis to move a chat up, down or to the top.
 
 The sidebar offers **Undo** for eight seconds after a decision. Use **Move to Inbox** to bring a chat back later.
 
@@ -64,7 +64,7 @@ For a quick integration check, open a finished chat, leave it, and confirm it st
 
 ### State and failure behavior
 
-A decision belongs to the pair of host and agent IDs and the timestamp of the latest user prompt. Reading or renaming can update activity timestamps, so those are used for sorting and cache refresh only. The app reads summary pages through the Paseo SDK. A failed read keeps unverified work visible. Settings writes check the current revision. Undo verifies the affected records again. The v1 host document defaults missing order arrays to an empty list. Reordering preserves decisions and filtered or offline entries. The original device document now stores display preferences and ignores obsolete per-tab flags.
+A decision belongs to the pair of host and agent IDs and the timestamp of the latest user prompt. Reading or renaming can update activity timestamps, so those are used for sorting and cache refresh only. The app reads summary pages through the Paseo SDK. A failed read keeps unverified work visible. Settings writes check the current revision. Undo verifies the affected records again. The v1 host document defaults missing `order` and `groupOrder` arrays to empty lists. Reordering preserves decisions and filtered or offline entries. The original device document now stores display preferences and ignores obsolete per-tab flags.
 
 Snooze deadlines use device time. The queue updates when open and catches up on return. Background jobs that keep the same user prompt retain the previous decision unless they need permission or surface a fresh error. Decisions remain in the host settings until cleared, overwritten or removed with the plugin.
 

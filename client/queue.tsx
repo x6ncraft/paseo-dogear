@@ -9,6 +9,7 @@ import { mark, restingMark } from "./brand";
 import type { HeaderSlot } from "./header";
 import { Hints, useHints, SidebarFrame } from "./hints";
 import { when } from "./i18n";
+import type { DragSource } from "./web";
 import { Section } from "./rows";
 import { DisplayMenu } from "./menu";
 
@@ -26,16 +27,21 @@ export function Queue({
     { t } = b;
   const [lane, setLane] = useState<Lane>("inbox");
   const view = useListing(b, lane);
-  const { options, grouped, groups, list } = view;
+  const { options, grouped, groups, keys, arrange } = view;
   const { host, helpers } = options;
   const [width, resize] = useState(320);
   const narrow = width < 25 * (ui.small.fontSize ?? 11);
+  const groupSource = useRef<DragSource>(null);
   const ctx = {
+    grouped: options.grouping !== "noGrouping",
     byWorkspace: options.grouping === "byWorkspace",
     ui,
     b,
     lane,
-    list,
+    groupSource,
+    keys,
+    arrange,
+    draggable: !ui.compact && view.ready && !b.saving,
     narrow,
     active,
     navigation,
@@ -199,15 +205,15 @@ export function Queue({
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={{ paddingTop: 6, paddingBottom: 20 }}
         >
-          {Array.from(groups, ([key, g]) => (
+          {groups.map(({ key, ...g }, groupIndex) => (
             <Section
               key={lane + ":" + options.grouping + ":" + key}
               ctx={ctx}
-              grouped={options.grouping !== "noGrouping"}
+              groupIndex={groupIndex}
               {...g}
             />
           ))}
-          {groups.size === 0 ? (
+          {groups.length === 0 ? (
             <View style={{ alignItems: "center", gap: 9, paddingTop: 40 }}>
               {cleanInbox && hasFinished && !hasOtherWork ? (
                 <Icon icon={restingMark} size={42} color={c.foregroundMuted} />

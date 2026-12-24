@@ -65,8 +65,33 @@ export function compareChats<T extends SortAgent>(
   };
 }
 
-// Materialize the new arrivals in this list, then permute just the group's
-// slots. Never reconstruct the shared order from a filtered client snapshot.
+// Workspace and project refs can have identical host/id pairs. An unassigned
+// project gets a real, draggable key ("p:"). Flat lists never store group keys.
+export function groupKey(
+  mode: "byWorkspace" | "byProject" | "noGrouping",
+  workspace: string,
+  project: string,
+) {
+  return mode === "byWorkspace" ? "w:" + workspace : mode === "byProject" ? "p:" + project : "all";
+}
+
+export function manualGroups(keys: string[], saved: readonly string[]) {
+  const ranks = new Map(saved.map((key, i) => [key, i]));
+  // Stable sort keeps unranked groups in their natural arrival order.
+  return keys.sort((a, b) => (ranks.get(a) ?? -1) - (ranks.get(b) ?? -1));
+}
+
+// Rebase only visible slots on today's screen order, including new arrivals.
+// Hidden hosts, other lanes and the other grouping mode keep their slots.
+export function freezeOrder(saved: readonly string[], visible: readonly string[]) {
+  const ranked = new Set(saved),
+    members = new Set(visible);
+  const slots = [...visible.filter((key) => !ranked.has(key)), ...ranked];
+  let i = 0;
+  return slots.map((key) => (members.has(key) ? visible[i++] : key));
+}
+
+// Permute a subset within the current lane, or all visible group keys.
 export function reorder(
   saved: readonly string[],
   list: readonly string[],
@@ -77,9 +102,7 @@ export function reorder(
   if (from === to || !group[from] || !group[to]) return saved;
   const next = [...group];
   next.splice(to, 0, ...next.splice(from, 1));
-  const ranked = new Set(saved),
-    members = new Set(group);
-  const all = [...list.filter((key) => !ranked.has(key)), ...ranked];
+  const members = new Set(group);
   let i = 0;
-  return all.map((key) => (members.has(key) ? next[i++] : key));
+  return freezeOrder(saved, list).map((key) => (members.has(key) ? next[i++] : key));
 }

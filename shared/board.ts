@@ -7,6 +7,7 @@ export const board = defineSettings({
   scope: "host",
   schema: z.object({
     order: z.array(z.string()).default([]),
+    groupOrder: z.array(z.string()).default([]),
     items: z
       .record(
         z.string(),
