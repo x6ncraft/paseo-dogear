@@ -5,14 +5,14 @@
   <p>
     <a href="https://github.com/x6ncraft/paseo-dogear/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/x6ncraft/paseo-dogear/ci.yml?branch=main&style=flat-square&label=CI&color=033F39&labelColor=18181b" alt="CI" /></a>
     <a href="https://github.com/x6ncraft/paseo-dogear/releases"><img src="https://img.shields.io/github/v/release/x6ncraft/paseo-dogear?style=flat-square&color=033F39&labelColor=18181b" alt="Release" /></a>
-    <a href="https://paseo.sh/docs/plugins/sidebar-views"><img src="https://img.shields.io/badge/Paseo-%3E%3D0.22.4-FE6301?style=flat-square&labelColor=18181b" alt="Paseo >=0.22.4" /></a>
+    <a href="https://paseo.sh/plugins/x6ncraft/dogear"><img src="https://img.shields.io/badge/Paseo-%3E%3D0.22.4-FE6301?style=flat-square&labelColor=18181b" alt="Paseo >=0.22.4" /></a>
     <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-033F39?style=flat-square&labelColor=18181b" alt="MIT License" /></a>
     <img src="https://img.shields.io/badge/platforms-Desktop%20%C2%B7%20Web%20%C2%B7%20iOS%20%C2%B7%20Android-27272a?style=flat-square&labelColor=18181b" alt="Platforms: Desktop · Web · iOS · Android" />
   </p>
   <p>
     <strong>English</strong> · <a href="README.zh-CN.md">简体中文</a>
     &nbsp;&nbsp;|&nbsp;&nbsp;
-    <a href="#install">Install</a> · <a href="#features">Features</a> · <a href="#multi-host">Multi-host</a> · <a href="#privacy">Privacy</a> · <a href="#craft">Craft</a> · <a href="CHANGELOG.md">Changelog</a>
+    <a href="https://paseo.sh/plugins/x6ncraft/dogear">Plugin Registry</a> · <a href="#install">Install</a> · <a href="#features">Features</a> · <a href="#multi-host">Multi-host</a> · <a href="#privacy">Privacy</a> · <a href="#craft">Craft</a> · <a href="CHANGELOG.md">Changelog</a>
   </p>
 </div>
 
@@ -32,16 +32,16 @@ You click into an agent reply in Paseo, read two lines, and get pulled away. By 
 
 Requires Paseo `0.22.4` or later on both the client and the daemon, with plugins enabled on the target host.
 
-Install directly from GitHub today:
-
-```bash
-paseo plugin add github:x6ncraft/paseo-dogear
-```
-
-Once the official registry review ([`getpaseo/plugins#7283`](https://github.com/getpaseo/plugins/pull/7283)) merges, you can also install via the short slug:
+Install from the [Paseo Plugin Registry](https://paseo.sh/plugins/x6ncraft/dogear) (or search **Dogear** under **Settings → Plugins → Browse**):
 
 ```bash
 paseo plugin add x6ncraft/dogear
+```
+
+Or install directly from GitHub:
+
+```bash
+paseo plugin add github:x6ncraft/paseo-dogear
 ```
 
 Open **Dogear** from the launcher row at the top of the sidebar, under **Settings → Sidebar → Sidebar view**, or via the Command Center (`Cmd+K` / `Ctrl+K` → **Toggle Dogear sidebar**). Click the double up chevron at the top right to collapse back to Paseo’s native sidebar at any time.

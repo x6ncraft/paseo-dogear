@@ -5,14 +5,14 @@
   <p>
     <a href="https://github.com/x6ncraft/paseo-dogear/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/x6ncraft/paseo-dogear/ci.yml?branch=main&style=flat-square&label=CI&color=033F39&labelColor=18181b" alt="CI" /></a>
     <a href="https://github.com/x6ncraft/paseo-dogear/releases"><img src="https://img.shields.io/github/v/release/x6ncraft/paseo-dogear?style=flat-square&color=033F39&labelColor=18181b" alt="Release" /></a>
-    <a href="https://paseo.sh/docs/plugins/sidebar-views"><img src="https://img.shields.io/badge/Paseo-%3E%3D0.22.4-FE6301?style=flat-square&labelColor=18181b" alt="Paseo >=0.22.4" /></a>
+    <a href="https://paseo.sh/plugins/x6ncraft/dogear"><img src="https://img.shields.io/badge/Paseo-%3E%3D0.22.4-FE6301?style=flat-square&labelColor=18181b" alt="Paseo >=0.22.4" /></a>
     <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-033F39?style=flat-square&labelColor=18181b" alt="MIT License" /></a>
     <img src="https://img.shields.io/badge/platforms-Desktop%20%C2%B7%20Web%20%C2%B7%20iOS%20%C2%B7%20Android-27272a?style=flat-square&labelColor=18181b" alt="Platforms: Desktop · Web · iOS · Android" />
   </p>
   <p>
     <a href="README.md">English</a> · <strong>简体中文</strong>
     &nbsp;&nbsp;|&nbsp;&nbsp;
-    <a href="#安装">安装</a> · <a href="#核心特性">核心特性</a> · <a href="#多主机共用">多主机共用</a> · <a href="#隐私与安全边界">隐私与安全边界</a> · <a href="#设计与打磨">设计与打磨</a> · <a href="CHANGELOG.md">更新日志</a>
+    <a href="https://paseo.sh/plugins/x6ncraft/dogear">官方插件市场</a> · <a href="#安装">安装</a> · <a href="#核心特性">核心特性</a> · <a href="#多主机共用">多主机共用</a> · <a href="#隐私与安全边界">隐私与安全边界</a> · <a href="#设计与打磨">设计与打磨</a> · <a href="CHANGELOG.md">更新日志</a>
   </p>
 </div>
 
@@ -32,16 +32,16 @@
 
 客户端与主机端均需 Paseo `0.22.4` 或更新版本（目标主机需开启插件开关）。
 
-现在可直接从 GitHub 安装：
-
-```bash
-paseo plugin add github:x6ncraft/paseo-dogear
-```
-
-待官方插件市场审核（[`getpaseo/plugins#7283`](https://github.com/getpaseo/plugins/pull/7283)）合并上架后，也可直接用短口令安装：
+直接从 [Paseo 官方插件市场](https://paseo.sh/plugins/x6ncraft/dogear) 安装（或在 Paseo **设置 → 插件 → 浏览** 中搜索 **Dogear**）：
 
 ```bash
 paseo plugin add x6ncraft/dogear
+```
+
+也可以直接从 GitHub 安装：
+
+```bash
+paseo plugin add github:x6ncraft/paseo-dogear
 ```
 
 启用后，点击侧栏顶部的 **Dogear · 折角** 即可进入，也可从「设置 → 侧栏 → 侧栏视图」或命令中心（`Cmd+K` / `Ctrl+K` 搜「折角」或「待处理」）随时切换；点右上角的向上收起图标即可回到 Paseo 默认侧栏。
