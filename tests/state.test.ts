@@ -78,16 +78,44 @@ describe("review queue", () => {
     assert.equal(stateOf(idle, { ...done, prompt: null }, next, now), "inbox");
   });
 
-  test("an active turn takes precedence, a stopped runtime needs an explicit decision", () => {
-    for (const status of ["initializing", "running"]) {
-      const active = { ...idle, status };
+  test("restoring a closed tab keeps the chat in its lane until a turn runs", () => {
+    for (const [mark, lane] of [
+      [undefined, "inbox"],
+      [later, "later"],
+      [done, "done"],
+    ] as const) {
+      for (const status of ["closed", "initializing", "idle"]) {
+        const restoring = { ...idle, status };
+        assert.equal(busy(restoring), false);
+        assert.equal(stateOf(restoring, mark, first, now), lane);
+      }
+      const active = { ...idle, status: "running" };
       assert.equal(busy(active), true);
       assert.equal(isError(active), false);
-      for (const mark of [undefined, done, later]) {
-        assert.equal(stateOf(active, mark, first, now), "running");
-        assert.equal(stateOf(active, mark, next, now), "running");
-      }
+      assert.equal(stateOf(active, mark, first, now), "running");
+      assert.equal(stateOf(active, mark, next, now), "running");
     }
+  });
+
+  test("restoring a child tab does not start its parent's wait", () => {
+    const parents = new Map([["child", "parent"]]);
+    const spaces = new Map([["child", "ws"], ["parent", "ws"]]);
+    for (const status of ["closed", "initializing", "idle", "running"]) {
+      const active = new Set(busy({ status }) ? ["child"] : []);
+      const waiting = waitingParents(active, parents, spaces).has("parent");
+      assert.equal(waiting, status === "running");
+      assert.equal(stateOf(idle, done, first, now, waiting), waiting ? "running" : "done");
+    }
+  });
+
+  test("real work or a daemon wait still counts while a tab is initializing", () => {
+    const loading = { ...idle, status: "initializing" };
+    const working = { ...loading, backgroundWork: { count: 2, runningCount: 1 } };
+    assert.equal(stateOf(working, done, first, now), "running");
+    assert.equal(stateOf(loading, later, first, now, true), "running");
+  });
+
+  test("a stopped runtime needs an explicit decision", () => {
     for (const status of ["idle", "closed", "error"]) {
       const stopped = { ...idle, status, backgroundWork: { count: 0 } };
       assert.equal(busy(stopped), false);

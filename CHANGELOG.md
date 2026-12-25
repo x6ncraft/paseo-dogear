@@ -17,6 +17,9 @@ All notable changes to **Dogear** are documented in this file.
 - **Two-scale optical artwork & quiet chrome** Tune separate small-scale (`15–21px`) and resting (`42px`) color marks, refine monochrome desktop/mobile folded-clock icons, use target-lane status glyphs in the Undo bar, and collapse to Paseo’s native sidebar with a compact top-right double up chevron.
 - **Bilingual UI & docs** Rewrite Simplified Chinese (`zh-CN`) copy end-to-end with plain spoken action verbs (**稍后处理** / **标为完成** / **放回待处理**) and aligned store/overview documentation.
 
+### Fixed
+- Reopening a closed tab now keeps the chat in its lane while Paseo restores its history. Its workspace stays visible and its parent no longer briefly appears in **Active**.
+
 ## 0.2.0 - 2026-12-24
 
 ### Added

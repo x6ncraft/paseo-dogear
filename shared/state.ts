@@ -34,10 +34,10 @@ export function inputOf(a: { attentionReason?: string | null }, pending?: InputK
 export function isError(a: Signal) {
   return a.status === "error" || a.attentionReason === "error";
 }
+// Paseo also initializes a closed tab to restore history without starting a turn.
 export function busy(a: Pick<Signal, "status" | "backgroundWork">, waiting = false) {
   return (
     a.status === "running" ||
-    a.status === "initializing" ||
     (a.backgroundWork?.runningCount ?? a.backgroundWork?.count ?? 0) > 0 ||
     waiting
   );

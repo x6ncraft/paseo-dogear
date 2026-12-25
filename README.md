@@ -40,7 +40,7 @@ Each decision covers the current turn. Dogear checks the timestamps of the lates
 | --- | --- |
 | Existing or newly finished chat with no decision for this turn | **Inbox** |
 | Open, read, rename, or revisit | Unchanged |
-| Agent starting, running, doing background work, or waiting on a same-workspace subagent | **Active** (with elapsed task time) |
+| Agent running, doing background work, or waiting on a same-workspace subagent | **Active** (with elapsed task time) |
 | Question, plan confirmation (**Needs input**), or permission request (**Approval**) | **Inbox** (highlighted, even if snoozed or on a hidden subagent) |
 | **Fold for later** until a chosen return time | **Later**, then automatically back to **Inbox** |
 | **Mark done** for the current turn | **Done** (native Paseo read state untouched) |
