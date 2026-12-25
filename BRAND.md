@@ -16,7 +16,7 @@ Use the exact same verb roots across hover tooltips, the phone sheet, the compos
 - **Mark done** → **Marked done** · Chinese: **标为完成** → **已标为完成**
 - **Move to Inbox** → **Moved to Inbox** · Chinese: **放回待处理** → **已放回待处理**
 
-Each decision covers the current turn only. Reading a reply leaves the follow-up choice with you; asking a next question brings the new reply back to Inbox (**待处理**).
+Each decision covers the current turn only. Reading a reply leaves the next step up to you, and asking a follow-up brings the new reply back to Inbox (**待处理**).
 
 ## Artwork
 

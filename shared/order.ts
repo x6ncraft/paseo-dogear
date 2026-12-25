@@ -31,10 +31,11 @@ export function queuedAt(
   prompt: string | null | undefined,
   mark: Decision | undefined,
   now: number,
+  finishedAt?: number,
 ) {
   const expiredUntil =
     mark && mark.prompt === prompt && mark.until !== null && mark.until <= now ? mark.until : 0;
-  return Math.max(Date.parse(prompt ?? createdAt), expiredUntil);
+  return Math.max(Date.parse(prompt ?? createdAt), expiredUntil, Math.min(finishedAt ?? 0, now));
 }
 
 type SortAgent = Pick<

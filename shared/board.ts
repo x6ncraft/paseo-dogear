@@ -13,6 +13,7 @@ export const board = defineSettings({
         z.string(),
         z.object({
           prompt: z.string().nullable(),
+          attention: z.string().nullable().optional(),
           until: z.number().nullable(),
           error: z.boolean(),
         }),

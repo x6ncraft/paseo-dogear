@@ -2,13 +2,15 @@
 export type Lane = "inbox" | "running" | "later" | "done";
 export type Decision = {
   prompt: string | null;
+  attention?: string | null;
   until: number | null;
   error: boolean;
 };
 export type Items = Record<string, Decision>;
 export type Signal = {
   status: string;
-  backgroundWork?: { count: number } | null;
+  backgroundWork?: { count: number; runningCount?: number; heartbeatCount?: number } | null;
+  requiresAttention?: boolean;
   attentionReason: string | null;
 };
 export type Change = { key: string; value?: Decision };
@@ -36,7 +38,7 @@ export function busy(a: Pick<Signal, "status" | "backgroundWork">, waiting = fal
   return (
     a.status === "running" ||
     a.status === "initializing" ||
-    (a.backgroundWork?.count ?? 0) > 0 ||
+    (a.backgroundWork?.runningCount ?? a.backgroundWork?.count ?? 0) > 0 ||
     waiting
   );
 }
@@ -65,6 +67,21 @@ export function waitingParents(
   }
   return waiting;
 }
+// A schedule can finish without a new user message. Use only Paseo's
+// completion timestamp, never a read/rename timestamp or a permission event.
+export function freshFinish(
+  a: Pick<Signal, "requiresAttention" | "attentionReason">,
+  mark: Decision | undefined,
+  attention?: string | null,
+) {
+  if (!mark || !a.requiresAttention || a.attentionReason !== "finished" || !attention) return;
+  const finish = Date.parse(attention);
+  if (!Number.isFinite(finish)) return;
+  // A slower device can still have the notification preceding a newer decision.
+  if (mark.attention && finish <= Date.parse(mark.attention)) return;
+  return finish;
+}
+
 export function stateOf(
   a: Signal,
   mark: Decision | undefined,
@@ -72,13 +89,14 @@ export function stateOf(
   now: number,
   waiting = false,
   pending?: InputKind,
+  attention?: string | null,
 ): Lane {
   if (inputOf(a, pending)) return "inbox";
   if (busy(a, waiting) && !isError(a)) return "running";
   if (!mark || (isError(a) && !mark.error)) return "inbox";
-  // Reading and renaming change updatedAt. Only a new human prompt invalidates a decision.
   // undefined means that the request stamp is unavailable. Never hide an unverified turn.
   if (prompt === undefined || prompt !== mark.prompt) return "inbox";
+  if (freshFinish(a, mark, attention) !== undefined) return "inbox";
   if (mark.until === null) return "done";
   return mark.until > now ? "later" : "inbox";
 }
@@ -108,12 +126,16 @@ export function agentKey(ref: { hostId: string; id: string }) {
   return JSON.stringify([ref.hostId, ref.id]);
 }
 
+export function sameDecision(a: Decision | undefined, b: Decision | undefined) {
+  return (
+    a?.prompt === b?.prompt &&
+    a?.until === b?.until &&
+    a?.error === b?.error &&
+    a?.attention === b?.attention
+  );
+}
+
 /** Undo only if each edited entry still matches this client's last committed change. */
 export function canUndo(items: Items, writes: Change[]): boolean {
-  return writes.every(({ key, value }) => {
-    const now = items[key];
-    return (
-      now?.prompt === value?.prompt && now?.until === value?.until && now?.error === value?.error
-    );
-  });
+  return writes.every(({ key, value }) => sameDecision(items[key], value));
 }

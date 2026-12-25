@@ -82,7 +82,7 @@ export default function register(client: PluginClientContext) {
       title,
       description: zh
         ? "汇总多台主机的会话。点开回复仍留在待处理，可稍后处理或标为完成。"
-        : "A multi-host inbox for agent chats. Reading keeps your place.",
+        : "A multi-host inbox for agent chats. Reading a reply won’t clear it.",
       Component: Sidebar,
     }),
     client.addSidebarHeaderItem({ id: "launch", title, Component: Entry }),
@@ -93,6 +93,7 @@ export default function register(client: PluginClientContext) {
       keywords: [
         "dogear",
         "agent inbox",
+        "inbox",
         "sidebar",
         "session",
         "chat",
@@ -105,7 +106,9 @@ export default function register(client: PluginClientContext) {
         "snooze",
         "todo",
         "pending",
+        "approval",
         "later",
+        "done",
         "bookmark",
         "sort",
         "zhejiao",

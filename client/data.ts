@@ -10,13 +10,14 @@ import {
 import { useToast } from "@getpaseo/plugin/client/ui";
 import type { PluginAgentSnapshot } from "@getpaseo/plugin";
 import { useQueries, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
 import { board, display, type Display } from "../shared/board";
 import {
   agentKey,
   apply,
   canUndo,
   busy,
+  freshFinish,
   inputOf,
   pendingInput,
   type InputKind,
@@ -39,6 +40,7 @@ import {
 } from "../shared/order";
 import { activeSince, childStarts } from "../shared/activity";
 import { requestKey, verified, watchRequests } from "./refresh";
+import { renewalsFor } from "./renewals";
 import { useWords } from "./i18n";
 
 export type Agent = PluginAgentSnapshot;
@@ -46,6 +48,9 @@ export type Agent = PluginAgentSnapshot;
 type Stamp = {
   startedAt: string | null;
   prompt: string | null;
+  attention: string | null;
+  requiresAttention: boolean;
+  attentionReason: string | null;
   error: boolean;
   blocked: boolean;
   waiting: boolean;
@@ -76,6 +81,9 @@ async function readStamps(host: string, signal: AbortSignal) {
         inputTitle: agent.pendingPermissions?.[0]?.title,
         waiting,
         prompt: agent.lastUserMessageAt ?? null,
+        attention: agent.requiresAttention ? (agent.attentionTimestamp ?? null) : null,
+        requiresAttention: !!agent.requiresAttention,
+        attentionReason: agent.attentionReason ?? null,
         error: agent.status === "error" || agent.attentionReason === "error",
         blocked: busy(agent, waiting) || !!inputOf(agent, input),
       };
@@ -100,12 +108,7 @@ function useLiveWork() {
   for (const g of links) for (const child of g.items) parentOf.set(child.key, g.key);
   const running = useAgents({ where: (a) => !a.background && busy(a) });
   const active = new Set(running.map((r) => r.key));
-  const activeByHost = new Map<string, string[]>();
-  for (const ref of running) {
-    const ids = activeByHost.get(ref.hostId);
-    if (ids) ids.push(ref.id);
-    else activeByHost.set(ref.hostId, [ref.id]);
-  }
+  const activeHosts = new Set(running.map((r) => r.hostId));
   const permissions = useAgents({
     where: (a) => !a.background && a.attentionReason === "permission",
     groupBy: (a) => a.hostId,
@@ -115,7 +118,7 @@ function useLiveWork() {
     parentOf,
     running,
     active,
-    activeByHost,
+    activeHosts,
     permissions,
     waiting: waitingParents(active, parentOf, workspaceOf),
   };
@@ -200,10 +203,12 @@ export function useBoard() {
   const cache = useQueryClient();
   const saved = useLastReady(settings.status === "ready" ? settings.values : undefined);
   const items = saved?.items ?? empty;
-  const [now, setNow] = useState(Date.now);
+  // A just-renewed decision can be newer than the last 15-second clock tick.
+  const [, tick] = useReducer((value: number) => value + 1, 0);
+  const now = Date.now();
   const [undo, setUndo] = useState<Undo | null>(null);
   useEffect(() => {
-    const clock = setInterval(() => setNow(Date.now()), 15000);
+    const clock = setInterval(tick, 15000);
     return () => clearInterval(clock);
   }, []);
   useEffect(() => {
@@ -211,24 +216,30 @@ export function useBoard() {
     const id = setTimeout(() => setUndo(null), Math.max(0, undo.expires - Date.now()));
     return () => clearTimeout(id);
   }, [undo]);
-  // Quiet timestamps track completions. Busy membership and permission IDs
-  // catch handoffs without fetching an entire directory for every streamed token.
+  // The SDK keeps only the first title in each group. Project each agent
+  // separately so a quiet host's second or later chat can signal a finish.
   const versions = useAgents({
-    where: (a) => !a.background && !busy(a),
-    orderBy: ["updatedAt", "desc"],
-    groupBy: (a) => ({ key: a.hostId, title: a.updatedAt }),
+    where: (a) => !a.background,
+    groupBy: (a) => ({
+      key: a.ref.key,
+      title: JSON.stringify([busy(a) ? null : a.updatedAt, a.requiresAttention, a.attentionReason]),
+    }),
   });
+  const versionsByHost = useMemo(() => {
+    const byHost = new Map<string, string[]>();
+    for (const { key, title, items } of versions) {
+      const host = items[0].hostId;
+      const group = byHost.get(host) ?? [];
+      group.push(key + title);
+      byHost.set(host, group);
+    }
+    return new Map(Array.from(byHost, ([id, group]) => [id, JSON.stringify(group.sort())]));
+  }, [versions]);
   const signatures = new Map<string, string>();
   const snapshots = useQueries({
     queries: hosts.map(({ serverId: id, status }) => {
-      const v = versions.find((g) => g.key === id);
-      const running = live.activeByHost.get(id)?.sort();
-      const permissions = live.permissions
-        .find((g) => g.key === id)
-        ?.items.map((r) => r.id)
-        .sort();
-      if (status === "online")
-        signatures.set(id, JSON.stringify([v?.title, v?.items.length, running, permissions]));
+      const active = live.activeHosts.has(id) || live.permissions.some((g) => g.key === id);
+      if (status === "online") signatures.set(id, versionsByHost.get(id) ?? "[]");
       return {
         queryKey: requestKey(id),
         queryFn: ({ signal }: { signal: AbortSignal }) => readStamps(id, signal),
@@ -236,7 +247,7 @@ export function useBoard() {
         retry: 1,
         staleTime: 20000,
         gcTime: 5 * 60_000,
-        refetchInterval: running || permissions ? 15000 : 120000,
+        refetchInterval: active ? 15000 : 120000,
       };
     }),
   });
@@ -246,6 +257,59 @@ export function useBoard() {
   const byHost = new Map(hosts.map((h, i) => [h.serverId, snapshots[i]]));
   function stamp(ref: AgentRef) {
     return byHost.get(ref.hostId)?.data?.[ref.id];
+  }
+  const queue = renewalsFor(cache);
+  const spaces = useWorkspaces({ where: (w) => !w.background && !w.archivingAt });
+  const activeSpaces = useMemo(() => new Set(spaces.map((w) => w.key)), [spaces]);
+  const finished = useAgents({
+    where: (a) =>
+      !a.background &&
+      activeSpaces.has(a.workspace.key) &&
+      a.requiresAttention &&
+      a.attentionReason === "finished" &&
+      !busy(a),
+  });
+  function checked(ref: Pick<AgentRef, "hostId" | "id">) {
+    const { hostId } = ref;
+    const result = verified<Record<string, Stamp>>(cache, hostId, signatures.has(hostId));
+    return { current: result.data?.[ref.id], reason: result.reason };
+  }
+  useLayoutEffect(() => {
+    if (!saved) return;
+    for (const ref of finished) {
+      const q = byHost.get(ref.hostId);
+      if (q?.isFetching || live.waiting.has(ref.key)) continue;
+      const { current } = checked(ref);
+      if (current) queue.observe(ref, items[ref.key], current, now);
+    }
+  });
+  useEffect(() => {
+    if (settings.status !== "ready" || settings.saving) return;
+    void queue
+      .flush(
+        settings,
+        (ref) => {
+          const space = live.workspaceOf.get(ref.key);
+          if (
+            !space ||
+            !activeSpaces.has(space) ||
+            live.active.has(ref.key) ||
+            live.waiting.has(ref.key)
+          )
+            return;
+          return checked(ref).current;
+        },
+        now,
+      )
+      .then((ok) => {
+        if (ok === false) {
+          toast.error(t("writeError"));
+          void settings.reload();
+        }
+      });
+  });
+  function decision(ref: AgentRef) {
+    return queue.display(ref.key, items[ref.key]);
   }
   // Partial startup: wait for each host once. If the first read failed and
   // unverified rows are already visible, keep them visible during its retry.
@@ -260,11 +324,12 @@ export function useBoard() {
     const snapshot = stamp(a.ref);
     return stateOf(
       a,
-      items[agentKey(a.ref)],
+      decision(a.ref),
       snapshot?.prompt,
       now,
       live.waiting.has(a.ref.key) || snapshot?.waiting,
       snapshot?.input,
+      snapshot?.attentionReason === "finished" ? snapshot.attention : null,
     );
   }
   // Record starts even while the sidebar is on another tab. Activity timestamps
@@ -303,7 +368,7 @@ export function useBoard() {
   }
   const unavailable = settings.status === "invalid" || settings.status === "error";
   const online = snapshots.filter((_, i) => hosts[i].status === "online");
-  const failed = online.some((s) => s.isError);
+  const failed = queue.stalled || online.some((s) => s.isError);
   const shown = useRef(false);
   const loading =
     !shown.current &&
@@ -313,6 +378,10 @@ export function useBoard() {
     if (!loading && saved) shown.current = true;
   }, [loading, saved]);
   const retry = () => {
+    if (queue.stalled) {
+      queue.retry();
+      tick();
+    }
     if (unavailable) void settings.reload();
     for (const q of online) if (q.isError) void q.refetch();
   };
@@ -331,7 +400,13 @@ export function useBoard() {
     return ok;
   }
   function entered(a: Agent) {
-    return queuedAt(a.createdAt, stamp(a.ref)?.prompt, items[agentKey(a.ref)], now);
+    const snapshot = stamp(a.ref);
+    const mark = decision(a.ref);
+    const finish =
+      snapshot?.attentionReason === "finished" && snapshot.prompt === mark?.prompt
+        ? freshFinish(a, mark, snapshot.attention)
+        : undefined;
+    return queuedAt(a.createdAt, snapshot?.prompt, mark, now, finish);
   }
   async function commit(changes: Change[], action?: { refs: readonly AgentRef[]; move: Move }) {
     if (settings.status !== "ready" || settings.saving || !changes.length) return false;
@@ -344,7 +419,6 @@ export function useBoard() {
       await settings.reload();
       return false;
     }
-    setNow(Date.now());
     setUndo(
       action
         ? {
@@ -359,17 +433,17 @@ export function useBoard() {
   }
   function writable(ref: AgentRef) {
     const { hostId } = ref;
-    const result = verified<Record<string, Stamp>>(cache, hostId, signatures.has(hostId));
-    const current = result.data?.[ref.id];
+    const { current, reason } = checked(ref);
     if (
       !current ||
       current.prompt !== stamp(ref)?.prompt ||
+      current.attention !== stamp(ref)?.attention ||
       current.blocked ||
       live.active.has(ref.key) ||
       live.waiting.has(ref.key) ||
       live.permissions.some((g) => g.items.some((r) => r.key === ref.key))
     ) {
-      if (result.reason === "wait") toast.show(t("wait"));
+      if (reason === "wait") toast.show(t("wait"));
       else {
         toast.error(t("check"));
         void cache.invalidateQueries({ queryKey: requestKey(hostId), exact: true });
@@ -393,6 +467,7 @@ export function useBoard() {
         value: {
           until: target === "done" ? null : target,
           prompt: current.prompt,
+          attention: current.attention,
           error: current.error,
         },
       });
@@ -420,6 +495,7 @@ export function useBoard() {
     unavailable,
     missing: unavailable && !saved,
     failed,
+    renewalFailed: queue.stalled,
     retry,
     saving: settings.status !== "ready" || settings.saving,
     restore: () => {

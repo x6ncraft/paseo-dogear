@@ -256,7 +256,7 @@ export function Queue({
         <Choice
           ui={ui}
           icon="RefreshCw"
-          text={b.unavailable ? t("readError") : t("check")}
+          text={t(b.unavailable ? "readError" : b.renewalFailed ? "writeError" : "check")}
           detail={t("retry")}
           onPress={b.retry}
         />

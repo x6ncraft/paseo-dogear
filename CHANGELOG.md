@@ -12,6 +12,7 @@ All notable changes to **Dogear** are documented in this file.
 - **Hover inspection cards** Pause over workspace headings or chat titles on desktop to inspect full titles, models, hosts, branches, shortened paths, and pending request titles without adding row clutter.
 
 ### Changed
+- **Scheduled replies** Return chats from **Done** or **Later** to **Inbox** when Paseo reports a new completion, even without a new prompt. Keep the reply queued after it’s read and leave idle heartbeats out of **Active**.
 - **High-density `16 / 40 / 16` sidebar grid** Streamline workspace view into `30px` single-line rows, replace inter-group divider lines with `12px / 2px` open-vs-collapsed spacing, slim the lane switcher to a single-row tab bar (omitting **Done** totals and zero counts), and keep the desktop **Display** menu open across multiple toggles.
 - **Two-scale optical artwork & quiet chrome** Tune separate small-scale (`15–21px`) and resting (`42px`) color marks, refine monochrome desktop/mobile folded-clock icons, use target-lane status glyphs in the Undo bar, and collapse to Paseo’s native sidebar with a compact top-right double up chevron.
 - **Bilingual UI & docs** Rewrite Simplified Chinese (`zh-CN`) copy end-to-end with plain spoken action verbs (**稍后处理** / **标为完成** / **放回待处理**) and aligned store/overview documentation.
