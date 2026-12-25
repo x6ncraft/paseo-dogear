@@ -1,92 +1,139 @@
-# Dogear
+<div align="center">
+  <img src="assets/icon.png" width="84" height="84" alt="Dogear" />
+  <h1>Dogear</h1>
+  <p><strong>A multi-host agent inbox for Paseo. Reading a reply won’t clear it.</strong></p>
+  <p>
+    <a href="https://github.com/x6ncraft/paseo-dogear/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/x6ncraft/paseo-dogear/ci.yml?branch=main&style=flat-square&label=CI&color=033F39&labelColor=18181b" alt="CI" /></a>
+    <a href="https://github.com/x6ncraft/paseo-dogear/releases"><img src="https://img.shields.io/github/v/release/x6ncraft/paseo-dogear?style=flat-square&color=033F39&labelColor=18181b" alt="Release" /></a>
+    <a href="https://paseo.sh/docs/plugins/sidebar-views"><img src="https://img.shields.io/badge/Paseo-%3E%3D0.22.4-FE6301?style=flat-square&labelColor=18181b" alt="Paseo >=0.22.4" /></a>
+    <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-033F39?style=flat-square&labelColor=18181b" alt="MIT License" /></a>
+    <img src="https://img.shields.io/badge/platforms-Desktop%20%C2%B7%20Web%20%C2%B7%20iOS%20%C2%B7%20Android-27272a?style=flat-square&labelColor=18181b" alt="Platforms: Desktop · Web · iOS · Android" />
+  </p>
+  <p>
+    <strong>English</strong> · <a href="README.zh-CN.md">简体中文</a>
+    &nbsp;&nbsp;|&nbsp;&nbsp;
+    <a href="#install">Install</a> · <a href="#features">Features</a> · <a href="#multi-host">Multi-host</a> · <a href="#privacy">Privacy</a> · <a href="#craft">Craft</a> · <a href="CHANGELOG.md">Changelog</a>
+  </p>
+</div>
 
-English · [简体中文](README.zh-CN.md) · [Changelog](CHANGELOG.md) · [Listing overview](OVERVIEW.md) · [Brand & voice](BRAND.md)
+<p align="center">
+  <img src="docs/hero.png" width="100%" alt="Dogear — Reading isn’t finishing. Keep replies in your Paseo inbox until you decide what’s next." />
+</p>
 
-**Pick up where you left off.**
+You click into an agent reply in Paseo, read two lines, and get pulled away. By the time you come back, the unread dot is gone and that unfinished follow-up is buried among read chats. **Dogear** separates *reading a reply* from *finishing a turn* across every connected Paseo host, keeping each conversation in **Inbox** until you fold it for later or mark the turn done.
 
-You click into an agent reply in Paseo, read two lines, and get pulled away. By the time you come back, the unread dot is gone, and that unfinished follow-up is buried among read chats.
-
-A dog-ear marks a page you have already seen and mean to return to. **Dogear** brings that distinction between *reading a reply* and *finishing a turn* into Paseo’s sidebar across every connected host. Opening a chat never clears it from **Inbox**. It stays put until you fold it for later or mark the current request done.
-
-![Dogear in English, showing workspace grouping and the Display menu](assets/sidebar.png)
+| | |
+| --- | --- |
+| **Read ≠ Done**<br/>Opening a reply, renaming a chat, or restoring a closed tab never clears your place. Decisions cover the current turn only. | **Human-in-the-Loop First**<br/>Questions, plan confirmations (**Needs input**), and permissions (**Approval**) surface at the top, even from snoozed chats or hidden subagents. |
+| **Continuous Task Timing**<br/>**Active** tracks elapsed time from your initial prompt across subagent waits and mid-turn instructions while leaving idle heartbeats quiet. | **Scheduled Runs Return**<br/>Completed scheduled runs move back from **Done** or **Later** to **Inbox** and stay queued even after you peek at the result. |
+| **Steady Queue & Direct Drag**<br/>**Time queued** never jumps when you inspect a chat. Drag any group heading or chat row (or press `Alt+↑/↓`) to reorder manually. | **Multi-Host, Zero Transcripts**<br/>One 7-line host settings registration syncs decisions and manual order across desktop and phone with zero chat-body reads or network calls. |
 
 ## Install
 
-Requires Paseo `0.22.4` or later on both the client and the daemon (with plugins enabled on the target host).
+Requires Paseo `0.22.4` or later on both the client and the daemon, with plugins enabled on the target host.
 
-Install directly from GitHub
+Install directly from GitHub today:
 
 ```bash
 paseo plugin add github:x6ncraft/paseo-dogear
 ```
 
-Or install from the Paseo plugin registry once listed
+Once the official registry review ([`getpaseo/plugins#7283`](https://github.com/getpaseo/plugins/pull/7283)) merges, you can also install via the short slug:
 
 ```bash
 paseo plugin add x6ncraft/dogear
 ```
 
-Open **Dogear** from the launcher row at the top of the sidebar, via **Settings → Sidebar → Sidebar view**, or from the Command Center (`Cmd+K` / `Ctrl+K` → **Toggle Dogear sidebar**). Click the double up chevron at the top right to return to Paseo’s native sidebar at any time.
+Open **Dogear** from the launcher row at the top of the sidebar, under **Settings → Sidebar → Sidebar view**, or via the Command Center (`Cmd+K` / `Ctrl+K` → **Toggle Dogear sidebar**). Click the double up chevron at the top right to collapse back to Paseo’s native sidebar at any time.
 
-**Install Dogear on one always-on host** (your main desktop or a server), then connect your computers and phones to it and trust the plugin on each device. The sidebar gathers chats from every online host connected to that device, while all devices share **Later**, **Done** and manual ordering.
+## Features
 
-Avoid installing Dogear on multiple hosts, as separate installations keep separate records. If the installation host goes offline, the Dogear sidebar is temporarily unavailable.
+<p align="center">
+  <img src="docs/workflow.png" width="100%" alt="Who’s waiting on whom? Needs input and Approval surfacing, live Active timing, and Fold for later" />
+</p>
 
-## How a chat moves through Dogear
+### Turn lifecycle, human-in-the-loop & scheduled runs
 
-Each decision covers the current turn. Dogear checks the timestamps of the latest user prompt and Paseo’s completion alerts, so reading or renaming a chat leaves it in place.
+Dogear tracks each turn using the latest user prompt (`lastUserMessageAt`) alongside Paseo’s completion alerts (`attentionTimestamp`), so reading, renaming, or reopening a closed tab to restore history never shifts a chat out of its lane.
 
 | Event | Lane |
 | --- | --- |
 | Existing or newly finished chat with no decision for this turn | **Inbox** |
-| Open, read, rename, or revisit | Unchanged |
-| Agent running, doing background work, or waiting on a same-workspace subagent | **Active** (with elapsed task time) |
-| Question, plan confirmation (**Needs input**), or permission request (**Approval**) | **Inbox** (highlighted, even if snoozed or on a hidden subagent) |
+| Open, read, rename, or reopen a closed tab | Unchanged |
+| Agent running, doing background work, or waiting on a same-workspace subagent | **Active** (with live elapsed timer) |
+| Question, plan confirmation (**Needs input**), or permission request (**Approval**) | **Inbox** (highlighted & prioritized, even if snoozed or on a hidden subagent) |
 | **Fold for later** until a chosen return time | **Later**, then automatically back to **Inbox** |
 | **Mark done** for the current turn | **Done** (native Paseo read state untouched) |
-| Follow-up prompt or scheduled run after marking done | **Active** while running, then **Inbox** |
+| Follow-up prompt or newly completed scheduled run | **Active** while running, then **Inbox** |
 
-### Human-in-the-loop & live activity
-
-- **Blocked turns surface immediately** When an agent asks a question, waits for plan confirmation (**Needs input**), or requests tool permission (**Approval**), Dogear highlights the chat in **Inbox**. **Time queued** and **Recent activity** put these chats and errors first. Even snoozed chats and otherwise hidden subagents surface until you respond, and completion actions lock so a blocked turn cannot be checked off by mistake.
-- **Task timing** **Active** counts from the time you sent the request, including time spent waiting for subagents. When the agent resumes, the timer keeps running. If you add instructions mid-turn, the timer keeps the earlier start. Automatic runs after **Done** or **Later** and chats without a user request use the current run’s start time.
-- **Scheduled replies** When Paseo reports a new completion, Dogear returns the chat to **Inbox** even if you marked it done or folded it for later. Reading the reply leaves it there. An idle heartbeat alone doesn’t keep a chat in **Active**. For schedules that create a new chat each time, turn off **Archive on finish** to keep the workspace in the sidebar.
-- **Waiting for subagents** A running subagent keeps its ancestor chain in **Active** within the same workspace even while subagents are hidden. Cross-workspace activity only keeps a parent active when Paseo reports a wait.
+- **Blocked turns surface immediately** Chats waiting on an answer or plan confirmation (**Needs input**) or a tool permission (**Approval**) move to the top of **Inbox** alongside errors. Even snoozed chats and hidden subagents surface until you respond, and completion actions lock so a blocked turn cannot be checked off by mistake.
+- **Honest Active timing** **Active** counts from when you sent the prompt, continuing across same-workspace subagent waits and mid-turn steering. Scheduled runs after **Done** or **Later** and chats without a user prompt count from the current run’s start time. A running subagent keeps its same-workspace ancestor chain active even while subagents are hidden; cross-workspace activity only holds a parent active when Paseo reports a wait.
+- **Scheduled replies** A new completion alert returns a chat from **Done** or **Later** to **Inbox**, and opening the reply leaves it queued. An idle heartbeat alone never holds a chat in **Active**. For schedules that spawn a fresh chat on each run, turn off **Archive on finish** so the workspace stays visible in the sidebar.
 
 ### Grouping, steady order & direct drag
 
-Open **Display** at the top right to tailor the view per device. On desktop, the popover stays open while you toggle multiple options (`Esc` or click outside to close).
+<p align="center">
+  <img src="assets/sidebar.png" width="100%" alt="Dogear workspace grouping and the Display popover" />
+</p>
 
-- **Group by** **Workspace** (default) uses single-line rows with host labels on multi-host lists and chat counts when collapsed. Choose **Project** to group chats by project, with unassigned chats under **No project**, or **None** for a flat list.
+Open **Display** at the top right to customize the view per device. On desktop, the popover stays open across multiple toggles (`Esc` or click outside to dismiss).
+
+- **Group by** **Workspace** (default; compact `30px` single-line rows with host labels on multi-host lists and item counts when collapsed), **Project** (unassigned chats under **No project**), or **None**.
 - **Sort by**
-  - **Time queued** (default) Sorts by prompt time, snooze return time, or the time a scheduled run finished. Clicking into a chat or renaming it never makes the list jump.
-  - **Recent activity** Sorts by the latest activity timestamp. Both automatic modes sort **Later** by the earliest return time.
-  - **Manual** On desktop, drag any workspace heading, project heading, or chat row directly, or focus a row and press `Alt+↑` / `Alt+↓`. Your first move freezes the visible order and switches to **Manual** automatically, storing workspace and project group ranks separately. On mobile, select **Manual** and tap `…` on a chat for **Move to top**, **Move up**, or **Move down**.
-- **Host & subagents** Narrow to a single machine under **Host**, or toggle **Show subagents** to include child chats whose parent is still active in the same workspace (cross-workspace, cross-host, and orphaned child chats appear by default).
-- **Hover inspection & Undo** Pause over a workspace heading for the project, host, branch and directory. Hover over a chat for its full title, model, host, directory and pending request title. Changing a chat’s status in the sidebar shows an 8-second **Undo** bar. The Dogear pill above the composer appears only in chats on the installation host. Use the sidebar to manage chats on other hosts.
+  - **Time queued** (default) Steady order based on prompt time, snooze return time, or scheduled completion time. Clicking into a chat never makes the list jump.
+  - **Recent activity** Follows the latest activity timestamp. Both automatic modes keep **Later** sorted by earliest return time.
+  - **Manual** Drag any workspace heading, project heading, or chat row on desktop, or focus it and press `Alt+↑` / `Alt+↓`. The first move freezes the current order and switches to **Manual** automatically, saving workspace and project group ranks separately. On mobile, select **Manual** and tap `…` on a chat for **Move to top**, **Move up**, or **Move down**.
+- **Host & subagents** Filter to a single machine under **Host** (showing its live connection status inline, with quiet grid-aligned offline notices and bounded host lists that keep retry controls reachable). Toggle **Show subagents** to include child chats whose parent is still active in the same workspace; cross-workspace, cross-host, and orphaned child chats appear by default.
 
-![Hover hints, dark theme, and the Undo confirmation bar](assets/actions.png)
+### Hover inspection, composer pill & Undo
 
-## Data & privacy boundary
+<p align="center">
+  <img src="assets/actions.png" width="100%" alt="Hover action hints, dark theme, and the 8-second Undo bar" />
+</p>
 
-Filtering by host only narrows what is shown. Dogear continues to read summaries from all online hosts through Paseo.
+- **Zero-clutter hover cards** Pause over a workspace heading on desktop to inspect its project, host, Git branch, and directory; pause over a chat title for the full title, model, host, directory, and any pending request title.
+- **8-second Undo & composer pill** Every sidebar action displays a revision-checked **Undo** bar for eight seconds. Chats on the installation host also display a Dogear status pill directly above the composer; manage chats on other connected hosts from the sidebar.
 
-- **7-line server entry** [`index.server.ts`](index.server.ts) only registers the Zod-validated `decisions` settings schema on the host. It registers **no RPCs, no lifecycle hooks, no subprocesses, no filesystem readers, and no network requests**.
-- **Metadata only** The client reads chat, workspace, and project summaries, host names, status, turn start times, pending request types and titles, the latest prompt time (`lastUserMessageAt`), and the alert time (`attentionTimestamp`) via Paseo’s SDK. It never requests chat transcripts or message bodies.
-- **Saved settings** The installation host stores host, chat, workspace, and project IDs, prompt and alert timestamps, return times, error flags, and manual ordering, including entries for chats on other connected hosts. Each device stores its own grouping, sorting, and filters.
-- **User control** Dogear never sends prompts, approves permissions, mutates Paseo’s native read state, or archives chats.
+## Multi-host
 
-## Craft & iteration
+> [!TIP]
+> **Recommended topology: install once on one always-on host.**
+> Install Dogear on your primary desktop or home/cloud server, then connect your laptops and phones to that host and trust the plugin on each client. Dogear automatically gathers chats from **every online host** connected to each device while keeping one shared **Later**, **Done**, and manual ordering board across all your screens.
 
-Dogear started from a real daily frustration. While juggling eight agents across a desktop and laptop, I would glance at a reply and lose track once the unread indicator vanished. Several rounds of live-device testing shaped `0.3.0`.
+- **Avoid duplicate installations** Each host where Dogear is installed maintains its own isolated settings document; separate installations do not sync with one another.
+- **Offline behavior** If the installation host goes offline, the Dogear sidebar is temporarily unavailable. If another connected host goes offline, Dogear displays a quiet inline offline notice while keeping the rest of your queue interactive.
+- **Local snooze clock** **Fold for later** deadlines use the local clock of the device where you set them.
 
-- **A quieter list** Early iterations showed model IDs on a second line, permanent `Done` totals, horizontal divider lines between groups, and repeated project badges on every workspace. Real-world use exposed all four as visual noise. Removing them brought row height down to `30px` in workspace view, hid zero counts and `Done` totals, and replaced divider lines with a `12px / 2px` open-vs-collapsed spacing rhythm.
-- **A strict `16 / 40 / 16` grid** Chevrons, project badges, quiet `14px` provider icons (`0.72` resting opacity), and chat titles align on fixed columns even in a `238px` sidebar. Touch devices use taller rows.
-- **The folded ear** The orange folded page corner in [`client/brand.ts`](client/brand.ts) doubles as a puppy’s floppy ear, tuned in two optical sizes (`15–21px` for chrome and `42px` for the full-proportion sleeping pup). Operational buttons and undo receipts stay monochrome and theme-native so the sleeping puppy appears only when **Inbox**, **Active**, and **Later** are genuinely clear.
+## Privacy
 
-## Development
+Dogear is designed for daily use across personal and work machines with a minimal, auditable trust surface:
 
-Uses Node.js `22.18+`, npm, and Paseo’s supported plugin runtime modules (`react`, `react-native`, `@tanstack/react-query`, `zod`, `@getpaseo/plugin`).
+| Boundary | Exact behavior |
+| --- | --- |
+| **7-line server entry** | [`index.server.ts`](index.server.ts) only calls `server.registerSettings(board)`. Zero RPCs, zero lifecycle hooks, zero subprocesses, zero filesystem reads, and zero network requests. |
+| **Metadata only** | Reads chat/workspace/project summaries, host names, status, turn start times, pending request types and titles, `lastUserMessageAt`, and `attentionTimestamp` via Paseo’s SDK. **Never reads chat transcripts or message bodies.** |
+| **Scoped persistence** | The installation host stores host/chat/workspace/project IDs, prompt and alert timestamps, snooze deadlines, error flags, and manual order (including IDs from other connected hosts). Each device stores its own grouping, sorting, and filters. |
+| **Non-invasive** | Never sends prompts, approves permissions, alters Paseo’s native read state, or archives chats. |
+
+> [!NOTE]
+> Filtering by **Host** narrows what is displayed in the current view; Dogear continues to read summaries from all online hosts connected to your Paseo client so tab counters and returning turns stay accurate.
+
+## Craft
+
+<p align="center">
+  <img src="docs/craft.png" width="100%" alt="Less noise, more room — earlier build vs today on a 16 / 40 / 16 px alignment grid" />
+</p>
+
+Dogear grew out of juggling eight agents across two Macs, glancing at a reply right as an interruption hit, and losing the thread once the unread dot vanished. Multiple rounds of live-device critique shaped `v0.3.0`:
+
+- **Subtraction for peripheral scanning** Early builds rendered model IDs on a second line, permanent `Done` totals, horizontal divider rules between groups, and repeated parent project badges on every workspace. Live use exposed all four as visual noise. Removing them brought workspace rows down to a single `30px` line, hid zero badges and `Done` totals, and replaced divider lines with a `12px / 2px` open-vs-collapsed spacing rhythm.
+- **A strict `16 / 40 / 16 px` grid** Chevrons, project badges, quiet `14px` provider marks (`0.72` resting opacity), header buttons, and offline/retry rows lock to two clean left axes that hold down to `238px` narrow sidebars while preserving `44pt+` touch targets on mobile.
+- **Restrained brand personality** The orange folded page corner in [`client/brand.ts`](client/brand.ts) doubles as a puppy’s floppy ear (see [`BRAND.md`](BRAND.md)), tuned in two optical sizes: a crisp `15–21px` UI mark and a `42px` full-proportion sleeping puppy reserved exclusively for the moment **Inbox**, **Active**, and **Later** are all clear.
+
+<details>
+<summary><strong>Development & Local Testing</strong></summary>
+
+Dogear uses Node.js `22.18+`, npm, and Paseo’s supported runtime modules (`react`, `react-native`, `@tanstack/react-query`, `zod`, `@getpaseo/plugin`) with no build scripts or third-party runtime dependencies.
 
 ```bash
 npm ci --ignore-scripts
@@ -94,7 +141,7 @@ npm run typecheck
 npm test
 ```
 
-Install and reload from a local checkout during development
+Install and hot-reload from a local checkout on a development host:
 
 ```bash
 paseo plugin install "$PWD" --id dogear
@@ -102,8 +149,12 @@ paseo plugin reload dogear
 paseo plugin ls dogear
 ```
 
-To pause Dogear while keeping your saved host decisions, switch back to Paseo’s default sidebar and run `paseo plugin disable dogear` (`paseo plugin remove dogear` deletes the plugin’s saved settings on that host).
+To pause Dogear while preserving saved host decisions, switch back to Paseo’s default sidebar and run `paseo plugin disable dogear` (`paseo plugin remove dogear` deletes saved plugin settings on that host). See [`OVERVIEW.md`](OVERVIEW.md) for the registry listing copy and [`BRAND.md`](BRAND.md) for voice and artwork guidelines.
 
-## License
+</details>
 
-MIT. See [LICENSE](LICENSE).
+---
+
+<p align="center">
+  <a href="LICENSE">MIT</a> © <a href="https://github.com/x6ncraft">x6ncraft</a>
+</p>
