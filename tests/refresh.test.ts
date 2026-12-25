@@ -1,11 +1,35 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { QueryClient, QueryObserver } from "@tanstack/react-query";
-import { requestKey, verified, watchRequests } from "../client/refresh.ts";
+import { hostNotices, requestKey, verified, watchRequests } from "../client/refresh.ts";
 
 const host = "desk";
 const queryKey = requestKey(host);
 const snapshot = { chat: { prompt: "2026-01-01T12:00:00Z" } };
+
+test("host notices follow connection state and keep same-name hosts distinct", () => {
+  const online = { serverId: "a", label: "Desk", status: "online" } as const;
+  const first = { serverId: "b", label: "Laptop", status: "offline" } as const;
+  const second = { ...first, serverId: "c" };
+  assert.deepEqual(hostNotices([online], ""), []);
+  for (const status of ["offline", "idle", "connecting", "error"] as const) {
+    assert.deepEqual(hostNotices([first, online, { ...second, status }], ""), [
+      { serverId: "b", label: "Laptop", offline: true },
+      { serverId: "c", label: "Laptop", offline: true },
+    ]);
+  }
+});
+
+test("a host filter stays removable through disconnect, reconnect and removal", () => {
+  const other = { serverId: "b", label: "Laptop", status: "offline" } as const;
+  const selected = { serverId: "a", label: "Desk" };
+  for (const status of ["online", "offline", "connecting", "online"] as const) {
+    assert.deepEqual(hostNotices([other, { ...selected, status }], "a"), [
+      { ...selected, offline: status !== "online" },
+    ]);
+  }
+  assert.deepEqual(hostNotices([other], "a"), [{ serverId: "a", label: "a", offline: false }]);
+});
 
 function deferred<T>() {
   let resolve!: (value: T) => void;

@@ -1,4 +1,19 @@
+import type { PluginHostSummary } from "@getpaseo/plugin/client";
 import type { QueryClient } from "@tanstack/react-query";
+
+// A filtered host has just one row, even offline. Keep the clear action
+// available if the saved host is no longer in the device's host list.
+export function hostNotices(hosts: readonly PluginHostSummary[], filter: string) {
+  if (filter) {
+    const host = hosts.find((h) => h.serverId === filter);
+    return [
+      { serverId: filter, label: host?.label ?? filter, offline: !!host && host.status !== "online" },
+    ];
+  }
+  return hosts
+    .filter((h) => h.status !== "online")
+    .map(({ serverId, label }) => ({ serverId, label, offline: true }));
+}
 
 export const requestKey = (host: string) => ["dogear", "requests", host] as const;
 

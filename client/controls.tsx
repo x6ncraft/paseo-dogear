@@ -55,6 +55,8 @@ export function palette(theme: PluginTheme, compact: boolean) {
     inputBadge: light ? "rgba(123,93,57,0.105)" : "rgba(192,150,100,0.14)",
     errorBadge: light ? "rgba(157,67,59,0.09)" : "rgba(216,132,123,0.13)",
     sectionDetailOpacity: light ? 0.85 : 0.76,
+    statusTint: light ? "rgba(0,0,0,0.032)" : "rgba(255,255,255,0.045)",
+    statusHeight: compact ? 44 : 28,
     hit: compact ? 44 : desktopHit,
     rowHover: light ? "rgba(0,0,0,0.045)" : "rgba(255,255,255,0.06)",
     rowSelected: light ? "rgba(0,0,0,0.085)" : "rgba(255,255,255,0.11)",

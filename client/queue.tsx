@@ -4,7 +4,8 @@ import type { PluginSidebarViewProps } from "@getpaseo/plugin/client";
 import { Icon, ScrollView } from "@getpaseo/plugin/client/ui";
 import { lanes, type Lane } from "../shared/state";
 import { useBoard, useListing } from "./data";
-import { Action, Choice, glyphs, palette, type UI } from "./controls";
+import { Action, glyphs, palette, type UI } from "./controls";
+import { hostNotices } from "./refresh";
 import { mark, restingMark } from "./brand";
 import type { HeaderSlot } from "./header";
 import { Hints, useHints, SidebarFrame } from "./hints";
@@ -84,6 +85,84 @@ function LaneTab({
   );
 }
 
+function StatusRow({
+  ui,
+  icon,
+  label,
+  detail,
+  clear,
+  onPress,
+}: {
+  ui: UI;
+  icon: "WifiOff" | "ListFilter" | "RefreshCw";
+  label: string;
+  detail?: string;
+  clear?: string;
+  onPress?: () => void;
+}) {
+  const [hover, setHover] = useState(false);
+  const { c } = ui;
+  const retry = icon === "RefreshCw";
+  const color = hover ? c.foreground : c.foregroundMuted;
+  const layout = {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    minHeight: ui.statusHeight,
+    gap: 8,
+    borderRadius: 6,
+  } as const;
+  const content = (
+    <>
+      <View style={{ width: 16, alignItems: "center" }}>
+        <Icon name={icon} size={14} color={color} />
+      </View>
+      <Text
+        numberOfLines={retry ? 2 : 1}
+        style={[
+          retry ? ui.small : ui.sectionLabel,
+          { flex: 1, minWidth: 0, color, fontWeight: "400" },
+        ]}
+      >
+        {label}
+      </Text>
+      {detail && (
+        <Text
+          numberOfLines={1}
+          style={[ui.small, retry && { color: c.foreground, fontWeight: "500" }]}
+        >
+          {detail}
+        </Text>
+      )}
+      {clear && <Icon name="X" size={14} color={color} />}
+    </>
+  );
+  if (!onPress) {
+    return (
+      <View accessible accessibilityLabel={label + " · " + detail} style={layout}>
+        {content}
+      </View>
+    );
+  }
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityHint={clear ? [detail, clear].filter(Boolean).join(" · ") : detail}
+      onPress={onPress}
+      onHoverIn={() => setHover(true)}
+      onHoverOut={() => setHover(false)}
+      style={({ pressed }) => [
+        layout,
+        { backgroundColor: pressed ? ui.rowPressed : hover ? ui.rowHover : "transparent" },
+      ]}
+    >
+      {content}
+    </Pressable>
+  );
+}
+
 export function Queue({
   active,
   navigation,
@@ -130,16 +209,27 @@ export function Queue({
   const [display, showDisplay] = useState(false);
   const hints = useHints();
   const trouble = b.unavailable || b.failed;
-  const disconnected = b.hosts.filter(
-    (h) => h.status !== "online" && (!host || host === h.serverId),
-  );
+  const notices = hostNotices(b.hosts, host);
+  const hasStatus = notices.length > 0 || trouble;
+  const allOffline = notices.filter((h) => h.offline).length === b.hosts.length;
+  const hostRows = notices.map((h) => (
+    <StatusRow
+      key={h.serverId}
+      ui={ui}
+      icon={h.offline ? "WifiOff" : "ListFilter"}
+      label={h.label}
+      detail={h.offline ? t("offline") : undefined}
+      clear={host ? t("allHosts") : undefined}
+      onPress={host ? () => void view.change({ host: "" }) : undefined}
+    />
+  ));
   const empty = ({ inbox: "empty", running: "idle", later: "none", done: "first" } as const)[lane];
   const cleanInbox =
     empty === "empty" &&
     !host &&
     !trouble &&
     b.hosts.length > 0 &&
-    !disconnected.length &&
+    !notices.length &&
     !b.loading;
   const hasOtherWork = grouped.some((g) => g.key === "running" || g.key === "later");
   const hasFinished = grouped.some((g) => g.key === "done");
@@ -235,32 +325,34 @@ export function Queue({
           />
         ))}
       </View>
-      {host ? (
-        <Choice
-          ui={ui}
-          text={b.hostName(host)}
-          icon="X"
-          onPress={() => void view.change({ host: "" })}
-        />
-      ) : null}
-      {disconnected.map((h) => (
-        <Text
-          key={h.serverId}
-          numberOfLines={1}
-          style={[ui.small, { padding: 5, color: c.statusWarning }]}
+      {hasStatus && (
+        <View
+          style={{
+            marginTop: 8,
+            backgroundColor: ui.statusTint,
+            borderRadius: 6,
+            maxHeight: hostRows.length > 1 ? "45%" : undefined,
+          }}
         >
-          {h.label} · {t("offline")}
-        </Text>
-      ))}
-      {trouble ? (
-        <Choice
-          ui={ui}
-          icon="RefreshCw"
-          text={t(b.unavailable ? "readError" : b.renewalFailed ? "writeError" : "check")}
-          detail={t("retry")}
-          onPress={b.retry}
-        />
-      ) : null}
+          {/* Only the offline list scrolls. Keep Retry and the chat list within reach. */}
+          {hostRows.length > 1 ? (
+            <ScrollView style={{ flexGrow: 0, maxHeight: 3 * ui.statusHeight }}>
+              {hostRows}
+            </ScrollView>
+          ) : (
+            hostRows
+          )}
+          {trouble && (
+            <StatusRow
+              ui={ui}
+              icon="RefreshCw"
+              label={t(b.unavailable ? "readError" : b.renewalFailed ? "writeError" : "check")}
+              detail={t("retry")}
+              onPress={b.retry}
+            />
+          )}
+        </View>
+      )}
       {b.missing ? null : b.loading ? (
         <ActivityIndicator style={{ marginTop: 28 }} color={c.foregroundMuted} />
       ) : (
@@ -269,7 +361,11 @@ export function Queue({
           onScroll={() => hints.controller.hide()}
           style={{ flex: 1, marginHorizontal: -8 }}
           keyboardShouldPersistTaps="handled"
-          contentContainerStyle={{ paddingHorizontal: 8, paddingTop: 12, paddingBottom: 20 }}
+          contentContainerStyle={{
+            paddingHorizontal: 8,
+            paddingTop: hasStatus ? 8 : 12,
+            paddingBottom: 20,
+          }}
         >
           {groups.map(({ key, ...g }, groupIndex) => {
             const id = lane + ":" + options.grouping + ":" + key;
@@ -292,7 +388,7 @@ export function Queue({
                 <Icon name={glyphs[lane]} color={c.foregroundMuted} size={23} />
               )}
               <Text style={[ui.normal, { color: c.foregroundMuted, textAlign: "center" }]}>
-                {disconnected.length === b.hosts.length
+                {allOffline
                   ? t("offline")
                   : cleanInbox && hasFinished && !hasOtherWork
                     ? t("caughtUp")
