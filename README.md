@@ -69,6 +69,7 @@ Dogear tracks each turn using the latest user prompt (`lastUserMessageAt`) along
 - **Blocked turns surface immediately** Chats waiting on an answer or plan confirmation (**Needs input**) or a tool permission (**Approval**) move to the top of **Inbox** alongside errors. Even snoozed chats and hidden subagents surface until you respond, and completion actions lock so a blocked turn cannot be checked off by mistake.
 - **Honest Active timing** **Active** counts from when you sent the prompt, continuing across same-workspace subagent waits and mid-turn steering. Scheduled runs after **Done** or **Later** and chats without a user prompt count from the current run’s start time. A running subagent keeps its same-workspace ancestor chain active even while subagents are hidden; cross-workspace activity only holds a parent active when Paseo reports a wait.
 - **Scheduled replies** A new completion alert returns a chat from **Done** or **Later** to **Inbox**, and opening the reply leaves it queued. An idle heartbeat alone never holds a chat in **Active**. For schedules that spawn a fresh chat on each run, turn off **Archive on finish** so the workspace stays visible in the sidebar.
+- **Subagent cascade** Folding a parent chat for later or marking it done cascades to its idle, unblocked descendants in the same workspace even while subagents are hidden. Cross-workspace or cross-host subagents, active or blocked subagents, and subagents you already folded, completed, or moved back to **Inbox** on their own keep their state. **Move to Inbox** moves only the selected chat, and any subagent that later gets a new prompt, scheduled reply, or error surfaces again on its own.
 
 ### Grouping, steady order & direct drag
 
@@ -92,7 +93,7 @@ Open **Display** at the top right to customize the view per device. On desktop, 
 </p>
 
 - **Zero-clutter hover cards** Pause over a workspace heading on desktop to inspect its project, host, Git branch, and directory; pause over a chat title for the full title, model, host, directory, and any pending request title.
-- **8-second Undo & composer pill** Every sidebar action displays a revision-checked **Undo** bar for eight seconds. Chats on the installation host also display a Dogear status pill directly above the composer; manage chats on other connected hosts from the sidebar.
+- **8-second Undo & composer pill** Actions from the sidebar or composer pill display a shared, revision-checked **Undo** bar in the sidebar for eight seconds, noting any cascaded subagents and restoring them together. Chats on the installation host also display a Dogear status pill directly above the composer; manage chats on other connected hosts from the sidebar.
 
 ## Multi-host
 

@@ -10,6 +10,8 @@ On desktop, hover over a chat to reveal its actions. Pause over the title to see
 - **Mark done** completes the current turn and preserves Paseo’s read state. Ask a follow-up and the chat moves to **Active**, then back to **Inbox** when the agent answers. The timer starts when you send the request and keeps running across subagent waits.
 - **Move to Inbox** brings a chat back from **Later** or **Done**. The sidebar offers **Undo** for eight seconds after you change a chat’s status.
 
+Folding a parent chat for later or marking it done also updates its idle, unblocked subagents in the same workspace, even when **Show subagents** is off. Subagents in other workspaces or hosts are unaffected, and any subagent that is running, awaiting input or approval, showing an error or already handled on its own (folded, completed or moved back to **Inbox**) keeps its state. **Move to Inbox** affects only the selected chat, while **Undo** restores the parent and any subagents updated with it together.
+
 ## Display
 
 Open **Display** at the top right. On desktop, adjust several settings, then click outside or press `Esc`. Use Paseo’s search above the sidebar to find a chat.

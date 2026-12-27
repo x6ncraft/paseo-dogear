@@ -1,5 +1,6 @@
 import { defineSettings } from "@getpaseo/plugin";
 import { z } from "zod";
+import { origins } from "./state.ts";
 
 export const board = defineSettings({
   id: "decisions",
@@ -12,6 +13,7 @@ export const board = defineSettings({
       .record(
         z.string(),
         z.object({
+          origin: z.enum(origins).optional(),
           prompt: z.string().nullable(),
           attention: z.string().nullable().optional(),
           until: z.number().nullable(),

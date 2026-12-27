@@ -405,7 +405,7 @@ export function Queue({
         <View
           style={{
             flexDirection: "row",
-            gap: 7,
+            gap: b.undo.childCount ? 4 : 7,
             alignItems: "center",
             alignSelf: "center",
             width: "100%",
@@ -444,6 +444,9 @@ export function Queue({
             {typeof b.undo.move === "number" ? (
               <Text style={ui.small}>{when(b.undo.move, b.now, t)}</Text>
             ) : null}
+            {b.undo.childCount > 0 && (
+              <Text style={ui.small}>{t("subagents", { count: b.undo.childCount })}</Text>
+            )}
           </View>
           <Pressable
             accessibilityRole="button"

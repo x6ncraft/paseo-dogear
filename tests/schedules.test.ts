@@ -30,7 +30,7 @@ const read = { ...finished, requiresAttention: false, attentionReason: null };
 const at = now - 1_000;
 const stamp = { ...finished, prompt, attention: iso(at), blocked: false, error: false };
 const opened = { ...stamp, ...read, attention: null };
-const renewed = { ...done, attention: stamp.attention, until: at };
+const renewed: Decision = { ...done, attention: stamp.attention, until: at, origin: "renewal" };
 function ref(id: string, hostId = "desk") {
   return { id, hostId, key: agentKey({ id, hostId }) };
 }

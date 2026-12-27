@@ -1,6 +1,8 @@
 /** A decision covers one user request. No decision, including pre-install history, means open. */
 export type Lane = "inbox" | "running" | "later" | "done";
+export const origins = ["manual", "parent", "reopened", "renewal"] as const;
 export type Decision = {
+  origin?: (typeof origins)[number];
   prompt: string | null;
   attention?: string | null;
   until: number | null;
@@ -131,7 +133,8 @@ export function sameDecision(a: Decision | undefined, b: Decision | undefined) {
     a?.prompt === b?.prompt &&
     a?.until === b?.until &&
     a?.error === b?.error &&
-    a?.attention === b?.attention
+    a?.attention === b?.attention &&
+    a?.origin === b?.origin
   );
 }
 

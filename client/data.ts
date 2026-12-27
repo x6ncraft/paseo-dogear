@@ -10,12 +10,18 @@ import {
 import { useToast } from "@getpaseo/plugin/client/ui";
 import type { PluginAgentSnapshot } from "@getpaseo/plugin";
 import { useQueries, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useReducer,
+  useRef,
+  useSyncExternalStore,
+} from "react";
 import { board, display, type Display } from "../shared/board";
 import {
   agentKey,
   apply,
-  canUndo,
   busy,
   freshFinish,
   inputOf,
@@ -32,6 +38,7 @@ import {
   compareChats,
   freezeOrder,
   groupKey,
+  independentInbox,
   manualGroups,
   parentKey,
   queuedAt,
@@ -39,20 +46,16 @@ import {
   reorder,
 } from "../shared/order";
 import { activeSince, childStarts } from "../shared/activity";
+import { familyFor, legacyChanges, planMove, type Move, type Review } from "../shared/cascade";
+import { matchesReceipt, undoFor, type Receipt, type Witness } from "./undo";
 import { requestKey, verified, watchRequests } from "./refresh";
 import { renewalsFor } from "./renewals";
 import { useWords } from "./i18n";
 
 export type Agent = PluginAgentSnapshot;
 
-type Stamp = {
+type Stamp = Review & {
   startedAt: string | null;
-  prompt: string | null;
-  attention: string | null;
-  requiresAttention: boolean;
-  attentionReason: string | null;
-  error: boolean;
-  blocked: boolean;
   waiting: boolean;
   input?: InputKind;
   inputTitle?: string;
@@ -72,20 +75,21 @@ async function readStamps(host: string, signal: AbortSignal) {
       sort: [{ key: "created_at", direction: "desc" }],
     });
     for (const { agent } of res.entries) {
-      if (agent.archivedAt) continue;
+      if (agent.archivedAt || agent.background || agent.lastUserMessageAt === undefined) continue;
       const waiting = (agent.waitingOn ?? 0) > 0;
       const input = pendingInput(agent.pendingPermissions);
       stamps[agent.id] = {
+        status: agent.status,
         input,
         startedAt: agent.activeTurn?.startedAt ?? null,
         inputTitle: agent.pendingPermissions?.[0]?.title,
         waiting,
-        prompt: agent.lastUserMessageAt ?? null,
+        prompt: agent.lastUserMessageAt,
         attention: agent.requiresAttention ? (agent.attentionTimestamp ?? null) : null,
         requiresAttention: !!agent.requiresAttention,
         attentionReason: agent.attentionReason ?? null,
         error: agent.status === "error" || agent.attentionReason === "error",
-        blocked: busy(agent, waiting) || !!inputOf(agent, input),
+        blocked: busy(agent, waiting) || !!inputOf(agent, input) || !!agent.nextTurnPending,
       };
     }
     cursor = res.pageInfo.hasMore ? (res.pageInfo.nextCursor ?? undefined) : undefined;
@@ -97,6 +101,8 @@ async function readStamps(host: string, signal: AbortSignal) {
 // useAgents returns references only. Separate projections also notify us
 // when a child changes status, parent, or workspace without changing identity.
 function useLiveWork() {
+  // Visibility still needs to know about background parents. Only foreground
+  // refs in the request projection below may be targeted by a decision.
   const groups = useAgents({ groupBy: (a) => a.workspace.key });
   const workspaceOf = new Map<string, string>();
   for (const g of groups) for (const ref of g.items) workspaceOf.set(ref.key, g.key);
@@ -186,14 +192,7 @@ function useLastReady<T>(value: T | undefined) {
 }
 
 const empty: Items = {};
-export type Move = "done" | "inbox" | number;
-type Undo = {
-  refs: readonly AgentRef[];
-  changes: Change[];
-  writes: Change[];
-  move: Move;
-  expires: number;
-};
+export type { Move };
 export function useBoard() {
   const t = useWords();
   const settings = useSettings(board);
@@ -206,23 +205,26 @@ export function useBoard() {
   // A just-renewed decision can be newer than the last 15-second clock tick.
   const [, tick] = useReducer((value: number) => value + 1, 0);
   const now = Date.now();
-  const [undo, setUndo] = useState<Undo | null>(null);
+  const receipts = undoFor(cache);
+  const undo = useSyncExternalStore(receipts.subscribe, receipts.snapshot);
   useEffect(() => {
     const clock = setInterval(tick, 15000);
     return () => clearInterval(clock);
   }, []);
-  useEffect(() => {
-    if (!undo) return;
-    const id = setTimeout(() => setUndo(null), Math.max(0, undo.expires - Date.now()));
-    return () => clearTimeout(id);
-  }, [undo]);
   // The SDK keeps only the first title in each group. Project each agent
   // separately so a quiet host's second or later chat can signal a finish.
   const versions = useAgents({
     where: (a) => !a.background,
     groupBy: (a) => ({
       key: a.ref.key,
-      title: JSON.stringify([busy(a) ? null : a.updatedAt, a.requiresAttention, a.attentionReason]),
+      title: JSON.stringify([
+        busy(a) ? null : a.updatedAt,
+        a.requiresAttention,
+        a.attentionReason,
+        a.status === "error",
+        a.workspace.key,
+        parentKey(a),
+      ]),
     }),
   });
   const versionsByHost = useMemo(() => {
@@ -261,6 +263,7 @@ export function useBoard() {
   const queue = renewalsFor(cache);
   const spaces = useWorkspaces({ where: (w) => !w.background && !w.archivingAt });
   const activeSpaces = useMemo(() => new Set(spaces.map((w) => w.key)), [spaces]);
+  const foreground = useMemo(() => new Map(versions.map((g) => [g.key, g.items[0]])), [versions]);
   const finished = useAgents({
     where: (a) =>
       !a.background &&
@@ -273,6 +276,35 @@ export function useBoard() {
     const { hostId } = ref;
     const result = verified<Record<string, Stamp>>(cache, hostId, signatures.has(hostId));
     return { current: result.data?.[ref.id], reason: result.reason };
+  }
+  function family() {
+    return familyFor(foreground, live.workspaceOf, live.parentOf);
+  }
+  // Queries may retain an older display snapshot during a refresh. Only a
+  // verified, matching host result can participate in a write or its inverse.
+  function review(key: string) {
+    const ref = foreground.get(key);
+    const space = live.workspaceOf.get(key);
+    if (!ref || !space || !activeSpaces.has(space)) return;
+    const { current } = checked(ref);
+    const rendered = stamp(ref);
+    if (
+      !current ||
+      current.prompt !== rendered?.prompt ||
+      current.attention !== rendered.attention ||
+      current.error !== rendered.error
+    )
+      return;
+    if (
+      live.active.has(key) ||
+      live.waiting.has(key) ||
+      live.permissions.some((g) => g.items.some((r) => r.key === key))
+    )
+      return { ...current, blocked: true };
+    return current;
+  }
+  function descendant(key: string) {
+    return queue.renewing(key, items[key]) ? undefined : review(key);
   }
   useLayoutEffect(() => {
     if (!saved) return;
@@ -288,18 +320,9 @@ export function useBoard() {
     void queue
       .flush(
         settings,
-        (ref) => {
-          const space = live.workspaceOf.get(ref.key);
-          if (
-            !space ||
-            !activeSpaces.has(space) ||
-            live.active.has(ref.key) ||
-            live.waiting.has(ref.key)
-          )
-            return;
-          return checked(ref).current;
-        },
+        (ref) => review(ref.key),
         now,
+        () => legacyChanges(family(), settings.values.items, descendant, now),
       )
       .then((ok) => {
         if (ok === false) {
@@ -330,6 +353,17 @@ export function useBoard() {
       live.waiting.has(a.ref.key) || snapshot?.waiting,
       snapshot?.input,
       snapshot?.attentionReason === "finished" ? snapshot.attention : null,
+    );
+  }
+  function independent(a: Agent) {
+    const snapshot = stamp(a.ref);
+    return (
+      independentInbox(
+        a,
+        decision(a.ref),
+        snapshot?.prompt,
+        snapshot?.attentionReason === "finished" ? snapshot.attention : null,
+      ) && lane(a) === "inbox"
     );
   }
   // Record starts even while the sidebar is on another tab. Activity timestamps
@@ -408,22 +442,24 @@ export function useBoard() {
         : undefined;
     return queuedAt(a.createdAt, snapshot?.prompt, mark, now, finish);
   }
-  async function commit(changes: Change[], action?: { refs: readonly AgentRef[]; move: Move }) {
+  async function commit(
+    changes: Change[],
+    action?: Pick<Receipt, "move" | "witnesses" | "childCount" | "changes">,
+  ) {
     if (settings.status !== "ready" || settings.saving || !changes.length) return false;
     const ok = await settings.save(
       { ...settings.values, items: apply(items, changes) },
       settings.revision,
     );
     if (!ok) {
-      toast.error(t("writeError"));
+      toast.error(t(action ? "writeError" : "stale"));
       await settings.reload();
       return false;
     }
-    setUndo(
+    receipts.set(
       action
         ? {
             ...action,
-            changes: reverse(items, changes),
             writes: changes,
             expires: Date.now() + 8000,
           }
@@ -431,48 +467,71 @@ export function useBoard() {
     );
     return true;
   }
-  function writable(ref: AgentRef) {
-    const { hostId } = ref;
-    const { current, reason } = checked(ref);
-    if (
-      !current ||
-      current.prompt !== stamp(ref)?.prompt ||
-      current.attention !== stamp(ref)?.attention ||
-      current.blocked ||
-      live.active.has(ref.key) ||
-      live.waiting.has(ref.key) ||
-      live.permissions.some((g) => g.items.some((r) => r.key === ref.key))
-    ) {
-      if (reason === "wait") toast.show(t("wait"));
-      else {
-        toast.error(t("check"));
-        void cache.invalidateQueries({ queryKey: requestKey(hostId), exact: true });
-      }
-      return;
+  function unverified(ref: AgentRef) {
+    if (checked(ref).reason === "wait") toast.show(t("wait"));
+    else {
+      toast.error(t("check"));
+      void cache.invalidateQueries({ queryKey: requestKey(ref.hostId), exact: true });
     }
-    return current;
+    return false;
   }
   async function move(refs: readonly AgentRef[], target: Move) {
-    const changes: Change[] = [];
+    const roots = new Set(refs.map((r) => r.key));
+    const snapshots = new Map<string, Review>();
     for (const ref of refs) {
-      const key = agentKey(ref);
-      const current = writable(ref);
-      if (!current) return false;
-      if (target === "inbox") {
-        changes.push({ key });
-        continue;
+      const current = review(ref.key);
+      if (!current || current.blocked) return unverified(ref);
+      snapshots.set(ref.key, current);
+    }
+    const changes = planMove(
+      family(),
+      roots,
+      target,
+      items,
+      (key) => {
+        const current = snapshots.get(key) ?? descendant(key);
+        if (current) snapshots.set(key, current);
+        return current;
+      },
+      Date.now(),
+    );
+    const witnesses = new Map<AgentRef, Witness>();
+    const inverse = reverse(items, changes);
+    for (const [index, { key, value }] of changes.entries()) {
+      const { prompt, attention, error, attentionReason, requiresAttention } = snapshots.get(key)!;
+      // A read can clear Paseo's alert while the automatic Inbox write is
+      // retrying. Acknowledge that completion and undo to the visible Inbox.
+      const renewal = queue.renewing(key, items[key]);
+      if (renewal && renewal.prompt === prompt) {
+        inverse[index].value = renewal;
+        if (value && !attention) value.attention = renewal.attention;
       }
-      changes.push({
-        key,
-        value: {
-          until: target === "done" ? null : target,
-          prompt: current.prompt,
-          attention: current.attention,
-          error: current.error,
-        },
+      witnesses.set(foreground.get(key)!, {
+        prompt,
+        attention,
+        error,
+        attentionReason,
+        requiresAttention,
       });
     }
-    return commit(changes, { refs, move: target });
+    return commit(changes, {
+      changes: inverse,
+      witnesses,
+      move: target,
+      childCount: changes.length - roots.size,
+    });
+  }
+  function restore() {
+    if (!undo || undo !== receipts.snapshot()) return;
+    for (const ref of undo.witnesses.keys()) {
+      if (checked(ref).reason) return unverified(ref);
+    }
+    if (!matchesReceipt(undo, items, (ref) => descendant(ref.key), Date.now())) {
+      receipts.set(null);
+      toast.error(t("stale"));
+      return;
+    }
+    return commit(undo.changes);
   }
   return {
     t,
@@ -485,6 +544,7 @@ export function useBoard() {
     entered,
     now,
     lane,
+    independent,
     since,
     input,
     inputTitle: (ref: AgentRef) => stamp(ref)?.inputTitle,
@@ -498,22 +558,14 @@ export function useBoard() {
     renewalFailed: queue.stalled,
     retry,
     saving: settings.status !== "ready" || settings.saving,
-    restore: () => {
-      if (!undo) return;
-      if (!canUndo(items, undo.writes)) {
-        setUndo(null);
-        toast.error(t("stale"));
-        return;
-      }
-      if (undo.refs.every(writable)) return commit(undo.changes);
-    },
+    restore,
     hostName: (id: string) => hosts.find((h) => h.serverId === id)?.label ?? id,
   };
 }
 export type Board = ReturnType<typeof useBoard>;
 
 const defaults = display.schema.parse({});
-export function useVisibility({ workspaceOf, input, pendingHost }: Board) {
+export function useVisibility({ workspaceOf, input, pendingHost, independent }: Board) {
   const settings = useSettings(display);
   const options =
     useLastReady(settings.status === "ready" ? settings.values : undefined) ?? defaults;
@@ -532,7 +584,7 @@ export function useVisibility({ workspaceOf, input, pendingHost }: Board) {
     change,
     ready: settings.status === "ready" && !settings.saving,
     includes: (a: Agent) =>
-      !pendingHost(a.ref) && visible(a, workspaceOf, options.helpers, input(a)),
+      !pendingHost(a.ref) && visible(a, workspaceOf, options.helpers, input(a), independent(a)),
   };
 }
 

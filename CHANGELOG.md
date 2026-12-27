@@ -2,6 +2,15 @@
 
 All notable changes to **Dogear** are documented in this file.
 
+## 0.3.1 - 2026-12-27
+
+### Added
+- **Same-workspace subagent cascade** Apply **Mark done** and **Fold for later** on a parent chat to its idle, unblocked descendants in the same workspace (even while subagents are hidden), while preserving cross-workspace or cross-host chats and any subagent that is active, blocked, in error, or carrying its own decision. **Move to Inbox** still moves only the selected chat.
+- **Shared atomic Undo** Share the 8-second **Undo** bar across sidebar and composer pill actions, show the number of cascaded subagents, and restore the parent and its updated descendants together.
+
+### Fixed
+- Reconcile untouched, promptless same-workspace subagents under parents already marked **Done** or **Later** in `0.3.0` once host snapshots verify, keeping old child threads out of **Inbox** when enabling **Show subagents** while still surfacing any future prompt, scheduled reply, or error.
+
 ## 0.3.0 - 2026-12-24
 
 ### Added

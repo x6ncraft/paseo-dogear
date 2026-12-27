@@ -1,5 +1,13 @@
 import type { PluginAgentSnapshot } from "@getpaseo/plugin";
-import { agentKey, inputOf, isError, type InputKind, type Decision } from "./state.ts";
+import {
+  agentKey,
+  freshFinish,
+  inputOf,
+  isError,
+  type InputKind,
+  type Decision,
+  type Signal,
+} from "./state.ts";
 
 type Relation = Pick<
   PluginAgentSnapshot,
@@ -20,10 +28,31 @@ export function visible(
   workspaceOf: ReadonlyMap<string, string>,
   helpers: boolean,
   input?: InputKind,
+  independent = false,
 ) {
   if (a.background) return false;
   const parent = parentKey(a);
-  return !!input || helpers || !parent || workspaceOf.get(parent) !== a.workspace.key;
+  return (
+    !!input || independent || helpers || !parent || workspaceOf.get(parent) !== a.workspace.key
+  );
+}
+
+// Only open work breaks through the helper filter. Ordinary inherited
+// deadlines follow their parent, and the parent represents a running helper.
+export function independentInbox(
+  a: Signal,
+  mark: Decision | undefined,
+  prompt: string | null | undefined,
+  attention?: string | null,
+) {
+  if (!mark) return false;
+  return (
+    mark.origin === "reopened" ||
+    mark.origin === "renewal" ||
+    (prompt !== undefined && prompt !== mark.prompt) ||
+    (isError(a) && !mark.error) ||
+    freshFinish(a, mark, attention) !== undefined
+  );
 }
 
 export function queuedAt(

@@ -1,5 +1,12 @@
 import type { QueryClient } from "@tanstack/react-query";
-import { apply, freshFinish, sameDecision, type Decision, type Items } from "../shared/state.ts";
+import {
+  apply,
+  freshFinish,
+  sameDecision,
+  type Change,
+  type Decision,
+  type Items,
+} from "../shared/state.ts";
 
 type Ref = { hostId: string; id: string; key: string };
 type Snapshot = {
@@ -27,7 +34,7 @@ export class Renewals {
   private attempted?: { revision: string; retryAt: number; stalled: boolean };
 
   get stalled() {
-    return this.attempted?.stalled === true && this.pending.size > 0;
+    return this.attempted?.stalled === true;
   }
 
   retry() {
@@ -45,6 +52,7 @@ export class Renewals {
       ref,
       before: mark,
       value: {
+        origin: "renewal",
         prompt: stamp.prompt,
         until: Math.min(finish, now),
         error: stamp.error,
@@ -64,13 +72,22 @@ export class Renewals {
     return mark;
   }
 
-  async flush(settings: Ready, read: (ref: Ref) => Snapshot | undefined, now: number) {
+  renewing(key: string, mark: Decision | undefined) {
+    const pending = this.pending.get(key);
+    return pending && sameDecision(mark, pending.before) ? pending.value : undefined;
+  }
+
+  async flush(
+    settings: Ready,
+    read: (ref: Ref) => Snapshot | undefined,
+    now: number,
+    backfill?: () => Change[],
+  ) {
     if (this.writing || settings.saving) return;
     const { values, revision } = settings;
     // Revisions are content hashes. Undo may restore an earlier revision.
     if (this.attempted?.revision !== revision) this.attempted = undefined;
-    if (!this.pending.size) return;
-    const changes = [];
+    const changes: Change[] = [];
     for (const [key, item] of this.pending) {
       // A manual edit or a newer prompt takes precedence. Other edits can
       // safely be carried forward in the latest revision of the whole board.
@@ -94,8 +111,11 @@ export class Renewals {
       if (current.attention && current.attention !== item.value.attention) continue;
       changes.push({ key, value: item.value });
     }
-    if (!changes.length) return;
     if (this.attempted?.revision === revision && now < this.attempted.retryAt) return;
+    // Plan from this revision only. Never queue a migration against stale
+    // requests or give separate consumers competing saves for the same board.
+    if (backfill) changes.push(...backfill());
+    if (!changes.length) return;
     this.writing = true;
     try {
       const ok = await settings.save({ ...values, items: apply(values.items, changes) }, revision);
