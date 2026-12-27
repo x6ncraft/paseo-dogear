@@ -9,6 +9,7 @@ All notable changes to **Dogear** are documented in this file.
 - **Shared atomic Undo** Share the 8-second **Undo** bar across sidebar and composer pill actions, show the number of cascaded subagents, and restore the parent and its updated descendants together.
 
 ### Fixed
+- **Active** now times automatic wake-ups from the current run, even if an earlier reply is still in **Inbox**. The clock keeps running while subagents work and when the parent resumes.
 - Reconcile untouched, promptless same-workspace subagents under parents already marked **Done** or **Later** in `0.3.0` once host snapshots verify, keeping old child threads out of **Inbox** when enabling **Show subagents** while still surfacing any future prompt, scheduled reply, or error.
 
 ## 0.3.0 - 2026-12-24

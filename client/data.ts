@@ -9,7 +9,7 @@ import {
 } from "@getpaseo/plugin/client";
 import { useToast } from "@getpaseo/plugin/client/ui";
 import type { PluginAgentSnapshot } from "@getpaseo/plugin";
-import { useQueries, useQueryClient } from "@tanstack/react-query";
+import { useQueries, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import {
   useEffect,
   useLayoutEffect,
@@ -45,7 +45,7 @@ import {
   visible,
   reorder,
 } from "../shared/order";
-import { activeSince, childStarts } from "../shared/activity";
+import { childStarts, runningClock, settleClock, type ActivityClock } from "../shared/activity";
 import { familyFor, legacyChanges, planMove, type Move, type Review } from "../shared/cascade";
 import { matchesReceipt, undoFor, type Receipt, type Witness } from "./undo";
 import { requestKey, verified, watchRequests } from "./refresh";
@@ -56,6 +56,7 @@ export type Agent = PluginAgentSnapshot;
 
 type Stamp = Review & {
   startedAt: string | null;
+  heartbeat: boolean;
   waiting: boolean;
   input?: InputKind;
   inputTitle?: string;
@@ -82,6 +83,7 @@ async function readStamps(host: string, signal: AbortSignal) {
         status: agent.status,
         input,
         startedAt: agent.activeTurn?.startedAt ?? null,
+        heartbeat: (agent.backgroundWork?.heartbeatCount ?? 0) > 0,
         inputTitle: agent.pendingPermissions?.[0]?.title,
         waiting,
         prompt: agent.lastUserMessageAt,
@@ -192,6 +194,17 @@ function useLastReady<T>(value: T | undefined) {
 }
 
 const empty: Items = {};
+// The launcher, sidebar and composer observe the same installation. Keep
+// clocks alive across surface unmounts without writing to the host board.
+const clocksByClient = new WeakMap<QueryClient, Map<string, ActivityClock>>();
+function clocksFor(cache: QueryClient) {
+  let clocks = clocksByClient.get(cache);
+  if (!clocks) {
+    clocks = new Map();
+    clocksByClient.set(cache, clocks);
+  }
+  return clocks;
+}
 export type { Move };
 export function useBoard() {
   const t = useWords();
@@ -369,33 +382,58 @@ export function useBoard() {
   // Record starts even while the sidebar is on another tab. Activity timestamps
   // change during streaming and cannot anchor a stopwatch.
   const activeRefs = useAgents({ where: (a) => !a.background && lane(a) === "running" });
-  const previous = useRef(new Map<string, number>());
-  const observed = useMemo(() => {
-    const now = Date.now();
-    return new Map(activeRefs.map((r) => [r.key, previous.current.get(r.key) ?? now]));
-  }, [activeRefs]);
-  useEffect(() => {
-    previous.current = observed;
-  }, [observed]);
+  const clocks = clocksFor(cache);
+  const activeKeys = new Set(activeRefs.map((r) => r.key));
   let children: Map<string, number> | undefined;
-  function since(a: Agent) {
-    const snapshot = stamp(a.ref);
-    const waiting = a.status === "idle" && (live.waiting.has(a.ref.key) || !!snapshot?.waiting);
+  function running(ref: AgentRef, current: Stamp | undefined) {
+    const waiting = live.waiting.has(ref.key) || !!current?.waiting;
     if (waiting) {
       children ??= childStarts(
-        live.running.map((r) => ({ key: r.key, startedAt: stamp(r)?.startedAt })),
+        live.running.map((r) => ({ key: r.key, startedAt: checked(r).current?.startedAt })),
         live.parentOf,
         live.workspaceOf,
       );
     }
-    return activeSince(
-      snapshot,
+    return runningClock(clocks.get(ref.key), saved ? current : undefined, {
+      now,
       waiting,
-      children?.get(a.ref.key),
-      observed.get(a.ref.key),
-      a.lastActivityAt,
-      items[agentKey(a.ref)],
+      child: children?.get(ref.key),
+      mark: items[ref.key],
+    });
+  }
+  useLayoutEffect(() => {
+    // Verify once per host after subscription changes have invalidated old
+    // results. An offline or refreshing host cannot confirm a quiet period.
+    const ready = new Map(
+      hosts.map(
+        ({ serverId: id }) =>
+          [id, verified<Record<string, Stamp>>(cache, id, signatures.has(id)).data] as const,
+      ),
     );
+    if (hosts.length && [...ready.values()].every(Boolean)) {
+      for (const key of clocks.keys()) if (!foreground.has(key)) clocks.delete(key);
+    }
+    for (const ref of foreground.values()) {
+      const current = ready.get(ref.hostId)?.[ref.id];
+      if (current && current !== stamp(ref)) continue;
+      if (activeKeys.has(ref.key)) {
+        clocks.set(ref.key, running(ref, current));
+      } else if (
+        current &&
+        !current.blocked &&
+        !current.startedAt &&
+        current.status !== "initializing" &&
+        !live.active.has(ref.key) &&
+        !live.waiting.has(ref.key)
+      ) {
+        const finished = current.attentionReason === "finished" || current.status !== "idle";
+        clocks.set(ref.key, settleClock(clocks.get(ref.key), current.prompt, finished, now));
+      }
+    }
+  });
+  function since(a: Agent) {
+    const clock = running(a.ref, checked(a.ref).current);
+    return clock.runStart ?? clock.observed ?? now;
   }
   function deadline(ref: AgentRef) {
     return items[agentKey(ref)]?.until ?? 0;
