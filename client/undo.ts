@@ -5,7 +5,13 @@ import { canUndo, type Change, type Items } from "../shared/state.ts";
 
 export type Witness = Pick<
   Review,
-  "prompt" | "attention" | "error" | "requiresAttention" | "attentionReason"
+  | "prompt"
+  | "attention"
+  | "error"
+  | "requiresAttention"
+  | "attentionReason"
+  | "workspace"
+  | "parent"
 >;
 export type Receipt = {
   changes: Change[];
@@ -28,6 +34,8 @@ export function matchesReceipt(
     if (
       !current ||
       current.blocked ||
+      current.workspace !== before.workspace ||
+      current.parent !== before.parent ||
       current.prompt !== before.prompt ||
       current.attention !== before.attention ||
       current.requiresAttention !== before.requiresAttention ||

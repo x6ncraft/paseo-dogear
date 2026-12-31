@@ -15,9 +15,19 @@ interface ActionsProps {
   close: () => void;
   sortable?: { index: number; count: number; move: (to: number) => void };
   markable?: boolean;
+  canPin?: boolean;
 }
 
-export function Decisions({ ui, b, lane, move, close, sortable, markable = true }: ActionsProps) {
+export function Decisions({
+  ui,
+  b,
+  lane,
+  move,
+  close,
+  sortable,
+  markable = true,
+  canPin,
+}: ActionsProps) {
   const { t } = b;
   const [picking, pick] = useState(false);
   async function apply(target: Move) {
@@ -46,7 +56,7 @@ export function Decisions({ ui, b, lane, move, close, sortable, markable = true 
               onPress={() => void apply("done")}
             />
           )}
-          {lane !== "inbox" && (
+          {(lane !== "inbox" || canPin) && (
             <Choice
               ui={ui}
               text={t("reopen")}

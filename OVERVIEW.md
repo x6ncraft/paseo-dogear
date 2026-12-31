@@ -10,7 +10,13 @@ On desktop, hover over a chat to reveal its actions. Pause over the title to see
 - **Mark done** completes the current turn and preserves Paseo’s read state. Ask a follow-up and the chat moves to **Active**, then back to **Inbox** when the agent answers. The timer starts when you send the request and keeps running across subagent waits.
 - **Move to Inbox** brings a chat back from **Later** or **Done**. The sidebar offers **Undo** for eight seconds after you change a chat’s status.
 
-Folding a parent chat for later or marking it done also updates its idle, unblocked subagents in the same workspace, even when **Show subagents** is off. Subagents in other workspaces or hosts are unaffected, and any subagent that is running, awaiting input or approval, showing an error or already handled on its own (folded, completed or moved back to **Inbox**) keeps its state. **Move to Inbox** affects only the selected chat, while **Undo** restores the parent and any subagents updated with it together.
+## Following subagents
+
+With **Show subagents** off, the parent represents work in the same workspace while it’s in **Active** or **Inbox**. If the parent and every chat above it are in **Done** or **Later**, a subagent with work in **Inbox** appears on its own. Requests for input or approval always appear.
+
+**Mark done** and **Fold for later** also apply to open subagents in the same workspace, including reused chats and stopped runs that ended in error. They skip busy branches and chats waiting for you. Folding leaves completed chats in **Done**. Cancel a parent’s reminder with **Move to Inbox** to bring back the subagents folded with it. Reopening a completed parent leaves completed work alone. **Undo** restores the whole change.
+
+To follow a subagent separately, use **Fold for later** or **Move to Inbox** on that chat. You can do this from the composer pill even if the sidebar hides the chat. Its reminder stays visible in **Later**, then in **Inbox** when due. Parent actions leave that branch alone until you mark the subagent done. The next time the parent uses it, they move together again.
 
 ## Display
 

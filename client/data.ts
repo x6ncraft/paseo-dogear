@@ -26,6 +26,7 @@ import {
   freshFinish,
   inputOf,
   pendingInput,
+  pinned,
   type InputKind,
   reverse,
   stateOf,
@@ -38,7 +39,7 @@ import {
   compareChats,
   freezeOrder,
   groupKey,
-  independentInbox,
+  reconcileReminders,
   manualGroups,
   parentKey,
   queuedAt,
@@ -103,9 +104,7 @@ async function readStamps(host: string, signal: AbortSignal) {
 // useAgents returns references only. Separate projections also notify us
 // when a child changes status, parent, or workspace without changing identity.
 function useLiveWork() {
-  // Visibility still needs to know about background parents. Only foreground
-  // refs in the request projection below may be targeted by a decision.
-  const groups = useAgents({ groupBy: (a) => a.workspace.key });
+  const groups = useAgents({ where: (a) => !a.background, groupBy: (a) => a.workspace.key });
   const workspaceOf = new Map<string, string>();
   for (const g of groups) for (const ref of g.items) workspaceOf.set(ref.key, g.key);
   const links = useAgents({
@@ -128,7 +127,6 @@ function useLiveWork() {
     active,
     activeHosts,
     permissions,
-    waiting: waitingParents(active, parentOf, workspaceOf),
   };
 }
 
@@ -290,9 +288,10 @@ export function useBoard() {
     const result = verified<Record<string, Stamp>>(cache, hostId, signatures.has(hostId));
     return { current: result.data?.[ref.id], reason: result.reason };
   }
-  function family() {
-    return familyFor(foreground, live.workspaceOf, live.parentOf);
-  }
+  const family = familyFor(foreground, live.workspaceOf, live.parentOf);
+  const working = new Set(live.active);
+  for (const ref of foreground.values()) if (stamp(ref)?.waiting) working.add(ref.key);
+  const waitingOnChildren = waitingParents(working, family.parents, live.workspaceOf);
   // Queries may retain an older display snapshot during a refresh. Only a
   // verified, matching host result can participate in a write or its inverse.
   function review(key: string) {
@@ -301,29 +300,24 @@ export function useBoard() {
     if (!ref || !space || !activeSpaces.has(space)) return;
     const { current } = checked(ref);
     const rendered = stamp(ref);
-    if (
-      !current ||
-      current.prompt !== rendered?.prompt ||
-      current.attention !== rendered.attention ||
-      current.error !== rendered.error
-    )
-      return;
+    if (!current || current !== rendered) return;
+    const snapshot = { ...current, workspace: space, parent: family.parents.get(key) };
     if (
       live.active.has(key) ||
-      live.waiting.has(key) ||
+      waitingOnChildren.has(key) ||
       live.permissions.some((g) => g.items.some((r) => r.key === key))
     )
-      return { ...current, blocked: true };
-    return current;
+      return { ...snapshot, blocked: true };
+    return snapshot;
   }
-  function descendant(key: string) {
+  function settledReview(key: string) {
     return queue.renewing(key, items[key]) ? undefined : review(key);
   }
   useLayoutEffect(() => {
     if (!saved) return;
     for (const ref of finished) {
       const q = byHost.get(ref.hostId);
-      if (q?.isFetching || live.waiting.has(ref.key)) continue;
+      if (q?.isFetching || waitingOnChildren.has(ref.key)) continue;
       const { current } = checked(ref);
       if (current) queue.observe(ref, items[ref.key], current, now);
     }
@@ -335,7 +329,7 @@ export function useBoard() {
         settings,
         (ref) => review(ref.key),
         now,
-        () => legacyChanges(family(), settings.values.items, descendant, now),
+        () => legacyChanges(family, settings.values.items, settledReview, now),
       )
       .then((ok) => {
         if (ok === false) {
@@ -344,8 +338,8 @@ export function useBoard() {
         }
       });
   });
-  function decision(ref: AgentRef) {
-    return queue.display(ref.key, items[ref.key]);
+  function decision(key: string) {
+    return queue.display(key, items[key]);
   }
   // Partial startup: wait for each host once. If the first read failed and
   // unverified rows are already visible, keep them visible during its retry.
@@ -356,41 +350,50 @@ export function useBoard() {
   function input(a: Agent) {
     return inputOf(a, stamp(a.ref)?.input);
   }
-  function lane(a: Agent): Lane {
+  function rawLane(a: Agent): Lane {
     const snapshot = stamp(a.ref);
     return stateOf(
       a,
-      decision(a.ref),
+      decision(a.ref.key),
       snapshot?.prompt,
       now,
-      live.waiting.has(a.ref.key) || snapshot?.waiting,
+      waitingOnChildren.has(a.ref.key) || snapshot?.waiting,
       snapshot?.input,
       snapshot?.attentionReason === "finished" ? snapshot.attention : null,
     );
   }
-  function independent(a: Agent) {
-    const snapshot = stamp(a.ref);
+  // Subscribe to the lane of every foreground chat before filtering. A hidden
+  // ancestor can change which of its descendants represents the open work.
+  const all = useAgents({ where: (a) => !a.background, groupBy: rawLane });
+  const raw = new Map<string, Lane>();
+  for (const group of all) for (const ref of group.items) raw.set(ref.key, group.key as Lane);
+  const lanes = reconcileReminders(family, raw, decision);
+  function lane(a: Agent) {
+    return lanes.get(a.ref.key) ?? rawLane(a);
+  }
+  function includes(a: Agent, helpers: boolean) {
     return (
-      independentInbox(
-        a,
-        decision(a.ref),
-        snapshot?.prompt,
-        snapshot?.attentionReason === "finished" ? snapshot.attention : null,
-      ) && lane(a) === "inbox"
+      !a.background &&
+      activeSpaces.has(a.workspace.key) &&
+      !pendingHost(a.ref) &&
+      visible(a.ref.key, family, lanes, helpers, input(a), decision(a.ref.key))
     );
+  }
+  function canPin(ref: AgentRef) {
+    return family.parents.has(ref.key) && !pinned(decision(ref.key));
   }
   // Record starts even while the sidebar is on another tab. Activity timestamps
   // change during streaming and cannot anchor a stopwatch.
-  const activeRefs = useAgents({ where: (a) => !a.background && lane(a) === "running" });
+  const activeRefs = all.find((group) => group.key === "running")?.items ?? [];
   const clocks = clocksFor(cache);
   const activeKeys = new Set(activeRefs.map((r) => r.key));
   let children: Map<string, number> | undefined;
   function running(ref: AgentRef, current: Stamp | undefined) {
-    const waiting = live.waiting.has(ref.key) || !!current?.waiting;
+    const waiting = waitingOnChildren.has(ref.key) || !!current?.waiting;
     if (waiting) {
       children ??= childStarts(
         live.running.map((r) => ({ key: r.key, startedAt: checked(r).current?.startedAt })),
-        live.parentOf,
+        family.parents,
         live.workspaceOf,
       );
     }
@@ -424,7 +427,7 @@ export function useBoard() {
         !current.startedAt &&
         current.status !== "initializing" &&
         !live.active.has(ref.key) &&
-        !live.waiting.has(ref.key)
+        !waitingOnChildren.has(ref.key)
       ) {
         const finished = current.attentionReason === "finished" || current.status !== "idle";
         clocks.set(ref.key, settleClock(clocks.get(ref.key), current.prompt, finished, now));
@@ -473,7 +476,7 @@ export function useBoard() {
   }
   function entered(a: Agent) {
     const snapshot = stamp(a.ref);
-    const mark = decision(a.ref);
+    const mark = decision(a.ref.key);
     const finish =
       snapshot?.attentionReason === "finished" && snapshot.prompt === mark?.prompt
         ? freshFinish(a, mark, snapshot.attention)
@@ -521,35 +524,49 @@ export function useBoard() {
       if (!current || current.blocked) return unverified(ref);
       snapshots.set(ref.key, current);
     }
+    // A finish may have been read before its automatic write succeeded.
+    // Plan and undo against the displayed decision, but save against the
+    // original board revision. A pending finish never blocks a new action.
+    const effective = { ...items };
+    for (const key of Object.keys(effective)) {
+      const mark = decision(key)!;
+      effective[key] =
+        raw.get(key) === "later" && lanes.get(key) === "inbox" ? { ...mark, until: 0 } : mark;
+    }
+    let missing: AgentRef | undefined;
     const changes = planMove(
-      family(),
+      family,
       roots,
       target,
-      items,
+      effective,
       (key) => {
-        const current = snapshots.get(key) ?? descendant(key);
+        const current = snapshots.get(key) ?? review(key);
         if (current) snapshots.set(key, current);
+        else missing = foreground.get(key);
         return current;
       },
       Date.now(),
     );
+    if (missing) return unverified(missing);
     const witnesses = new Map<AgentRef, Witness>();
     const inverse = reverse(items, changes);
     for (const [index, { key, value }] of changes.entries()) {
-      const { prompt, attention, error, attentionReason, requiresAttention } = snapshots.get(key)!;
+      const snapshot = snapshots.get(key)!;
       // A read can clear Paseo's alert while the automatic Inbox write is
       // retrying. Acknowledge that completion and undo to the visible Inbox.
       const renewal = queue.renewing(key, items[key]);
-      if (renewal && renewal.prompt === prompt) {
+      if (renewal && renewal.prompt === snapshot.prompt) {
         inverse[index].value = renewal;
-        if (value && !attention) value.attention = renewal.attention;
+        if (value && !snapshot.attention) value.attention = renewal.attention;
       }
       witnesses.set(foreground.get(key)!, {
-        prompt,
-        attention,
-        error,
-        attentionReason,
-        requiresAttention,
+        workspace: snapshot.workspace,
+        parent: snapshot.parent,
+        prompt: snapshot.prompt,
+        attention: snapshot.attention,
+        error: snapshot.error,
+        attentionReason: snapshot.attentionReason,
+        requiresAttention: snapshot.requiresAttention,
       });
     }
     return commit(changes, {
@@ -564,7 +581,7 @@ export function useBoard() {
     for (const ref of undo.witnesses.keys()) {
       if (checked(ref).reason) return unverified(ref);
     }
-    if (!matchesReceipt(undo, items, (ref) => descendant(ref.key), Date.now())) {
+    if (!matchesReceipt(undo, items, (ref) => settledReview(ref.key), Date.now())) {
       receipts.set(null);
       toast.error(t("stale"));
       return;
@@ -582,7 +599,8 @@ export function useBoard() {
     entered,
     now,
     lane,
-    independent,
+    includes,
+    canPin,
     since,
     input,
     inputTitle: (ref: AgentRef) => stamp(ref)?.inputTitle,
@@ -603,7 +621,7 @@ export function useBoard() {
 export type Board = ReturnType<typeof useBoard>;
 
 const defaults = display.schema.parse({});
-export function useVisibility({ workspaceOf, input, pendingHost, independent }: Board) {
+function useVisibility({ workspaceOf, includes }: Board) {
   const settings = useSettings(display);
   const options =
     useLastReady(settings.status === "ready" ? settings.values : undefined) ?? defaults;
@@ -621,8 +639,7 @@ export function useVisibility({ workspaceOf, input, pendingHost, independent }: 
     options,
     change,
     ready: settings.status === "ready" && !settings.saving,
-    includes: (a: Agent) =>
-      !pendingHost(a.ref) && visible(a, workspaceOf, options.helpers, input(a), independent(a)),
+    includes: (a: Agent) => includes(a, options.helpers),
   };
 }
 

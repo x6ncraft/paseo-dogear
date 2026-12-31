@@ -2,6 +2,13 @@
 
 All notable changes to **Dogear** are documented in this file.
 
+## 0.3.2 - 2026-12-31
+
+### Fixed
+- Reused subagents now follow their parent again, even after a previous completion, a follow-up or a stopped run that ended in error. With **Show subagents** off, open work appears separately in **Inbox** when all its ancestors in the same workspace are done or folded.
+- A subagent you move to **Inbox** or fold separately stays visible and keeps its own decision until you mark it done. The composer pill lets you do this even for a hidden subagent.
+- Moving a parent from **Later** to **Inbox** also cancels reminders inherited from it. Reopening a completed parent preserves completed work. **Undo** restores the whole batch or leaves it untouched if a chat has changed.
+
 ## 0.3.1 - 2026-12-27
 
 ### Added

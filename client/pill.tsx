@@ -7,14 +7,13 @@ import {
 import { ComposerPill, ScrollView } from "@getpaseo/plugin/client/ui";
 import { Decisions } from "./menu";
 import { palette, glyphs } from "./controls";
-import { useBoard, useVisibility } from "./data";
+import { useBoard } from "./data";
 import { when } from "./i18n";
 
 export function ReviewPill({ agentId, openPopover }: PluginComposerPillItemProps) {
   const a = useAgent(agentId);
   const b = useBoard();
-  const { includes } = useVisibility(b);
-  if (!a || !includes(a) || b.missing || b.loading) return null;
+  if (!a || !b.includes(a, true) || b.missing || b.loading) return null;
   const lane = b.lane(a);
   if (lane === "running" || b.input(a)) return null;
   return (
@@ -31,7 +30,7 @@ function ReviewMenu({ agentId, layout, theme, close }: PluginComposerPillPopover
   const ui = palette(theme, layout.compact || layout.platform !== "web");
   const b = useBoard(),
     { t } = b;
-  if (!a) return null;
+  if (!a || !b.includes(a, true) || b.missing || b.loading) return null;
   const lane = b.lane(a);
   const input = b.input(a);
   return (
@@ -49,6 +48,7 @@ function ReviewMenu({ agentId, layout, theme, close }: PluginComposerPillPopover
             ui={ui}
             b={b}
             lane={lane}
+            canPin={b.canPin(a.ref)}
             close={close}
             move={(target) => b.move([a.ref], target)}
           />

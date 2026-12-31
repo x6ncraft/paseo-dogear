@@ -69,7 +69,14 @@ Dogear tracks each turn using the latest user prompt (`lastUserMessageAt`) along
 - **Blocked turns surface immediately** Chats waiting on an answer or plan confirmation (**Needs input**) or a tool permission (**Approval**) move to the top of **Inbox** alongside errors. Even snoozed chats and hidden subagents surface until you respond, and completion actions lock so a blocked turn cannot be checked off by mistake.
 - **Honest Active timing** **Active** counts from when you sent the prompt, continuing across same-workspace subagent waits and mid-turn steering. Scheduled runs after **Done** or **Later** and chats without a user prompt count from the current run’s start time. A running subagent keeps its same-workspace ancestor chain active even while subagents are hidden; cross-workspace activity only holds a parent active when Paseo reports a wait.
 - **Scheduled replies** A new completion alert returns a chat from **Done** or **Later** to **Inbox**, and opening the reply leaves it queued. An idle heartbeat alone never holds a chat in **Active**. For schedules that spawn a fresh chat on each run, turn off **Archive on finish** so the workspace stays visible in the sidebar.
-- **Subagent cascade** Folding a parent chat for later or marking it done cascades to its idle, unblocked descendants in the same workspace even while subagents are hidden. Cross-workspace or cross-host subagents, active or blocked subagents, and subagents you already folded, completed, or moved back to **Inbox** on their own keep their state. **Move to Inbox** moves only the selected chat, and any subagent that later gets a new prompt, scheduled reply, or error surfaces again on its own.
+
+### Following subagents
+
+With **Show subagents** off, a parent in **Active** or **Inbox** represents its same-workspace descendants. If a subagent finishes first, you still see one task. When every ancestor in that workspace is in **Done** or **Later**, an open subagent appears in **Inbox** on its own. Questions and approval requests always surface. Chats on other hosts or in other workspaces remain independent.
+
+- **Handle the task together.** Marking the parent done or folding it for later also handles open descendants, including reused chats and stopped runs that ended in error. Busy branches and those awaiting your response are skipped. Folding leaves completed chats in **Done**.
+- **Follow one branch separately.** Use **Fold for later** or **Move to Inbox** on the subagent itself. The composer pill works even when the sidebar hides the chat. Its reminder stays visible in **Later**, then in **Inbox** when due. Parent actions skip that branch until you mark the subagent done. If the parent uses it again, it follows the parent again.
+- **Cancel a reminder.** Choose **Move to Inbox** on a parent in **Later** to bring back the chats folded with it. Reopening a parent from **Done** leaves completed work alone. **Undo** restores the entire change, provided none of the affected chats has changed in the meantime.
 
 ### Grouping, steady order & direct drag
 

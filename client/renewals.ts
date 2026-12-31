@@ -2,6 +2,7 @@ import type { QueryClient } from "@tanstack/react-query";
 import {
   apply,
   freshFinish,
+  pinned,
   sameDecision,
   type Change,
   type Decision,
@@ -52,7 +53,8 @@ export class Renewals {
       ref,
       before: mark,
       value: {
-        origin: "renewal",
+        // Persist the finish without taking ownership of an explicit pin.
+        origin: pinned(mark) ? (mark.origin ?? "manual") : "renewal",
         prompt: stamp.prompt,
         until: Math.min(finish, now),
         error: stamp.error,

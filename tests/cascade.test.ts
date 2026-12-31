@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { QueryClient } from "@tanstack/react-query";
 import { board } from "../shared/board.ts";
 import { familyFor, legacyChanges, planMove, type Review } from "../shared/cascade.ts";
-import { independentInbox, queuedAt } from "../shared/order.ts";
+import { queuedAt, visible } from "../shared/order.ts";
 import { apply, reverse, stateOf, type Decision, type Items } from "../shared/state.ts";
 import { Renewals } from "../client/renewals.ts";
 import { matchesReceipt, undoFor, type Receipt } from "../client/undo.ts";
@@ -108,24 +108,33 @@ test("explicit actions capture distinct child requests and unread alerts, includ
   }
 });
 
-test("a separate decision or revived child stops the whole branch", () => {
-  for (const helper of [
+test("only independent reminders and explicit reopens stop a branch", () => {
+  const pins: Decision[] = [
     { ...done, until: later },
+    { ...done, until: now },
     { ...old, until: later },
-    { ...linked, prompt: iso(-50) },
-    { ...linked, until: 0, origin: "reopened" as const },
-    { ...linked, until: now, origin: "renewal" as const },
-  ]) {
+    { ...linked, until: 0, origin: "reopened" },
+  ];
+  for (const helper of pins) {
     for (const target of [later, "done"] as const) {
       assert.deepEqual(
-        planMove(family, roots, target, { helper }, () => idle, now).map((c) => c.key),
+        planMove(family, roots, target, { helper }, read, now).map((c) => c.key),
         ["root"],
       );
     }
   }
-  assert.deepEqual(planMove(family, roots, "done", { helper: linked }, read, now), [
-    { key: "root", value: done },
-  ]);
+  for (const helper of [
+    linked,
+    done,
+    { ...linked, prompt: iso(-50) },
+    { ...linked, until: now, origin: "renewal" as const },
+  ]) {
+    assert.deepEqual(planMove(family, roots, "done", { helper }, read, now), [
+      { key: "root", value: done },
+      { key: "helper", value: { ...linked, attention: finished.attention } },
+      { key: "leaf", value: linked },
+    ]);
+  }
 });
 
 test("completed helpers keep Done but do not shelter open grandchildren", () => {
@@ -172,19 +181,18 @@ test("reopening only a child preserves queue rank and protects its subtree", () 
   );
 });
 
-test("no write through an unavailable, running, waiting, blocked or failed child", () => {
+test("no write through an unavailable, running, waiting or blocked child", () => {
   for (const helper of [
     undefined,
     { ...idle, status: "running", blocked: true },
     { ...idle, blocked: true },
     { ...idle, blocked: true, attentionReason: "permission" },
-    { ...idle, status: "error", error: true },
   ]) {
     const current = (key: string) => (key === "helper" ? helper : idle);
     for (const target of [later, "done"] as const)
       assert.deepEqual(
         planMove(family, roots, target, {}, current, now).map((c) => c.key),
-        ["root"],
+        helper ? ["root"] : [],
       );
     assert.deepEqual(legacyChanges(family, { root: old }, current, now), []);
   }
@@ -238,15 +246,19 @@ test("nested legacy decisions govern only their own open branches", () => {
   assert.equal(next.leaf.until, later);
 });
 
-test("an open exception survives reading, but ordinary children and expired inherited reminders stay filtered", () => {
-  assert.ok(independentInbox(idle, { ...linked, origin: "reopened", until: 0 }, null));
-  assert.ok(independentInbox(idle, { ...linked, origin: "renewal", until: now }, null));
-  assert.ok(independentInbox(idle, linked, iso(1)));
-  assert.ok(independentInbox({ ...idle, status: "error" }, linked, null));
-  assert.ok(independentInbox(finished, linked, null, finished.attention));
-  assert.equal(independentInbox(finished, undefined, null, finished.attention), false);
-  assert.equal(independentInbox(idle, linked, undefined), false);
-  assert.equal(independentInbox(idle, { ...linked, until: now }, null), false);
+test("a visible ancestor represents unpinned work, including unmarked children", () => {
+  const lanes = new Map<string, "inbox" | "done">([
+    ["helper", "inbox"],
+    ["root", "inbox"],
+  ]);
+  const shown = (mark?: Decision) => visible("helper", family, lanes, false, undefined, mark);
+  assert.ok(shown({ ...linked, origin: "reopened", until: 0 }));
+  assert.ok(shown({ ...done, until: now }));
+  assert.equal(shown({ ...linked, origin: "renewal", until: now }), false);
+  assert.equal(shown(), false);
+  lanes.set("root", "done");
+  assert.ok(shown());
+  assert.ok(shown({ ...linked, origin: "renewal", until: now }));
 });
 
 test("one revision covers migration and renewals, preserving unrelated host order and decisions", async () => {
@@ -313,6 +325,8 @@ test("Undo checks the write set, request witnesses, unresolved renewal and expir
     { ...idle, blocked: true },
     { ...idle, error: true },
     { ...idle, prompt: iso(1) },
+    { ...idle, workspace: "moved" },
+    { ...idle, parent: "different" },
   ])
     assert.equal(valid(changed), false);
   const pending = new Renewals();

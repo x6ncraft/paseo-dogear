@@ -1,13 +1,14 @@
 import type { PluginAgentSnapshot } from "@getpaseo/plugin";
 import {
   agentKey,
-  freshFinish,
   inputOf,
   isError,
-  type InputKind,
+  pinned,
   type Decision,
-  type Signal,
+  type InputKind,
+  type Lane,
 } from "./state.ts";
+import type { Family } from "./cascade.ts";
 
 type Relation = Pick<
   PluginAgentSnapshot,
@@ -21,38 +22,54 @@ export function parentKey(a: Relation) {
   );
 }
 
-// The live collection excludes archived agents. A parent reference alone cannot
-// tell us whether the parent is still visible or belongs to this workspace.
-export function visible(
-  a: Relation,
-  workspaceOf: ReadonlyMap<string, string>,
-  helpers: boolean,
-  input?: InputKind,
-  independent = false,
+// v0.3.1 could leave a helper folded after its parent returned to Inbox.
+// Recover on read only: an unavailable owner is not evidence of cancellation.
+// A real reminder can belong to a grandparent across a completed intermediate.
+export function reconcileReminders(
+  family: Family,
+  raw: ReadonlyMap<string, Lane>,
+  decision: (key: string) => Decision | undefined,
 ) {
-  if (a.background) return false;
-  const parent = parentKey(a);
-  return (
-    !!input || independent || helpers || !parent || workspaceOf.get(parent) !== a.workspace.key
-  );
+  const lanes = new Map(raw);
+  for (const [key, lane] of raw) {
+    if (lane !== "later") continue;
+    const mark = decision(key);
+    if (mark?.origin !== "parent") continue;
+    let open = false;
+    for (let p = family.parents.get(key); p; p = family.parents.get(p)) {
+      const owner = decision(p);
+      if (!raw.has(p) || (owner?.origin !== "parent" && owner?.until === mark.until)) {
+        open = false;
+        break;
+      }
+      if (raw.get(p) === "inbox") open = true;
+      if (pinned(owner)) break;
+    }
+    if (open) lanes.set(key, "inbox");
+  }
+  return lanes;
 }
 
-// Only open work breaks through the helper filter. Ordinary inherited
-// deadlines follow their parent, and the parent represents a running helper.
-export function independentInbox(
-  a: Signal,
+// Use every live lane, including hidden ancestors. A finished middle node
+// cannot split one open task into two inbox entries.
+export function visible(
+  key: string,
+  family: Family,
+  lanes: ReadonlyMap<string, Lane>,
+  helpers: boolean,
+  input: InputKind | undefined,
   mark: Decision | undefined,
-  prompt: string | null | undefined,
-  attention?: string | null,
 ) {
-  if (!mark) return false;
-  return (
-    mark.origin === "reopened" ||
-    mark.origin === "renewal" ||
-    (prompt !== undefined && prompt !== mark.prompt) ||
-    (isError(a) && !mark.error) ||
-    freshFinish(a, mark, attention) !== undefined
-  );
+  const lane = lanes.get(key);
+  if (!lane) return false;
+  if (helpers || input || !family.parents.has(key)) return true;
+  if (pinned(mark) && (lane === "inbox" || lane === "later")) return true;
+  if (lane !== "inbox") return false;
+  for (let p = family.parents.get(key); p; p = family.parents.get(p)) {
+    const parent = lanes.get(p);
+    if (parent === "running" || parent === "inbox") return false;
+  }
+  return true;
 }
 
 export function queuedAt(

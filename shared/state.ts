@@ -9,6 +9,19 @@ export type Decision = {
   error: boolean;
 };
 export type Items = Record<string, Decision>;
+
+// A pin belongs to the chat, not the prompt. Only a direct action releases
+// it. Before origins existed, snoozes were manual and renewals used the
+// completion timestamp itself as their queue time.
+export function pinned(mark: Decision | undefined) {
+  if (!mark) return false;
+  if (mark.origin === "reopened") return true;
+  if (mark.until === null) return false;
+  return (
+    mark.origin === "manual" ||
+    (mark.origin === undefined && (!mark.attention || Date.parse(mark.attention) !== mark.until))
+  );
+}
 export type Signal = {
   status: string;
   backgroundWork?: { count: number; runningCount?: number; heartbeatCount?: number } | null;

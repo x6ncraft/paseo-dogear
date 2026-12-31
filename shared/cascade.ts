@@ -1,14 +1,9 @@
-import {
-  freshFinish,
-  sameDecision,
-  stateOf,
-  type Change,
-  type Decision,
-  type Items,
-} from "./state.ts";
+import { pinned, sameDecision, stateOf, type Change, type Decision, type Items } from "./state.ts";
 
 export type Move = "done" | "inbox" | number;
 export type Review = {
+  workspace?: string;
+  parent?: string;
   status: string;
   prompt: string | null;
   attention: string | null;
@@ -28,7 +23,7 @@ export function familyFor(
   parentOf: ReadonlyMap<string, string>,
 ) {
   const children = new Map<string, string[]>();
-  const helpers = new Set<string>();
+  const parents = new Map<string, string>();
   for (const [child, parent] of parentOf) {
     const ref = refs.get(child);
     const workspace = workspaceOf.get(child);
@@ -40,15 +35,37 @@ export function familyFor(
       workspaceOf.get(parent) !== workspace
     )
       continue;
+    parents.set(child, parent);
+  }
+  // A malformed loop needs a visible root, not just a traversal limit.
+  const visited = new Set<string>();
+  for (const key of parents.keys()) {
+    if (visited.has(key)) continue;
+    const path = new Set<string>();
+    let cursor: string | undefined = key;
+    while (cursor && !visited.has(cursor)) {
+      visited.add(cursor);
+      path.add(cursor);
+      cursor = parents.get(cursor);
+    }
+    if (cursor && path.has(cursor)) {
+      // Choose the same break even when the SDK changes its sort order.
+      let root = cursor;
+      for (let p = parents.get(cursor)!; p !== cursor; p = parents.get(p)!) {
+        if (p > root) root = p;
+      }
+      parents.delete(root);
+    }
+  }
+  for (const [child, parent] of parents) {
     const list = children.get(parent) ?? [];
     list.push(child);
     children.set(parent, list);
-    helpers.add(child);
   }
-  return { children, helpers };
+  return { children, parents };
 }
 
-type Family = ReturnType<typeof familyFor>;
+export type Family = ReturnType<typeof familyFor>;
 type Read = (key: string) => Review | undefined;
 
 function mark(current: Review, until: number | null, origin: Decision["origin"]): Decision {
@@ -73,8 +90,17 @@ function walk(family: Family, roots: Set<string>, visit: (key: string) => boolea
   }
 }
 
-// Direct actions apply to the current turn. A descendant's separate decision
-// or new request owns that branch. A finished node can still have open helpers.
+// Clearing an inherited snooze under an unsealed legacy Done would invite
+// backfill to claim it again. Keep a non-pinned open decision in that case.
+function needsOpenMark(family: Family, key: string, items: Items, roots: Set<string>) {
+  for (let p = family.parents.get(key); p && !roots.has(p); p = family.parents.get(p)) {
+    if (items[p]?.until === null && !items[p].origin) return true;
+  }
+  return false;
+}
+
+// All three moves walk the same branches. A user pin or a live blocker owns
+// its subtree. A changed prompt, unread finish or settled error does not.
 export function planMove(
   family: Family,
   roots: Set<string>,
@@ -84,39 +110,49 @@ export function planMove(
   now: number,
 ): Change[] {
   const changes: Change[] = [];
+  const cascade = new Set<string>();
   const until = target === "done" ? null : target;
   for (const key of roots) {
     const current = read(key);
     if (!current || current.blocked) return [];
     if (until === "inbox") {
       changes.push(
-        family.helpers.has(key) ? { key, value: mark(current, 0, "reopened") } : { key },
+        family.parents.has(key) ? { key, value: mark(current, 0, "reopened") } : { key },
       );
+      if (lane(current, items[key], now) === "later") cascade.add(key);
     } else {
       changes.push({ key, value: mark(current, until, "manual") });
+      cascade.add(key);
     }
   }
-  if (until === "inbox") return changes;
-  walk(family, roots, (key) => {
+  let complete = true;
+  walk(family, cascade, (key) => {
     const saved = items[key];
-    if (saved?.origin === "reopened" || saved?.origin === "renewal") return false;
+    if (roots.has(key) || pinned(saved)) return false;
     const current = read(key);
-    if (!current || current.blocked) return false;
-    if (
-      saved &&
-      (saved.prompt !== current.prompt ||
-        freshFinish(current, saved, current.attention) !== undefined)
-    )
+    if (!current) {
+      complete = false;
       return false;
+    }
+    if (current.blocked) return false;
     const state = lane(current, saved, now);
+    if (state === "running") return false;
+    if (until === "inbox") {
+      if (state === "later" && saved?.origin === "parent") {
+        changes.push(
+          needsOpenMark(family, key, items, roots)
+            ? { key, value: mark(current, 0, "parent") }
+            : { key },
+        );
+      }
+      return true;
+    }
     if (state === "done") return true;
-    if (state === "running" || (state === "inbox" && current.error)) return false;
-    if (state === "later" && saved?.origin !== "parent") return false;
     const value = mark(current, until, "parent");
     if (!sameDecision(saved, value)) changes.push({ key, value });
     return true;
   });
-  return changes;
+  return complete ? changes : [];
 }
 
 // Process each legacy decision only with its own unclaimed subtree. An

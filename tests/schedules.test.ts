@@ -4,7 +4,7 @@ import { QueryClient } from "@tanstack/react-query";
 import { Renewals, renewalsFor } from "../client/renewals.ts";
 import { activeSince } from "../shared/activity.ts";
 import { board } from "../shared/board.ts";
-import { queuedAt, visible } from "../shared/order.ts";
+import { queuedAt, parentKey } from "../shared/order.ts";
 import {
   agentKey,
   busy,
@@ -119,7 +119,7 @@ test("a scheduled chat without a parent, prompt or prior decision enters by crea
     parentAgent: null,
     workspace: { ...ref("reports"), kind: "workspace" as const },
   };
-  assert.equal(visible(agent, new Map(), false), true);
+  assert.equal(parentKey(agent), null);
   assert.equal(stateOf(finished, undefined, null, now), "inbox");
   assert.equal(queuedAt(iso(at), null, undefined, now), at);
   assert.equal(lane(finished, { ...done, prompt: null }, stamp.attention), "inbox");
@@ -157,7 +157,14 @@ test("multiple surfaces coalesce host replies into one revision-checked save wit
   await Promise.all([1, 2, 3].map(() => queue.flush(doc, () => opened, now)));
   await queue.flush(doc, () => stamp, now + 60_000);
   assert.deepEqual(writes, [
-    { ...original, items: { ...original.items, [chat.key]: renewed, [other.key]: renewed } },
+    {
+      ...original,
+      items: {
+        ...original.items,
+        [chat.key]: renewed,
+        [other.key]: { ...renewed, origin: "manual" },
+      },
+    },
   ]);
   assert.deepEqual(original, values());
   await queue.flush({ ...doc, values: writes[0], revision: "second" }, () => opened, now);

@@ -7,9 +7,11 @@ import {
   manualGroups,
   queuedAt,
   reorder,
-  visible,
+  visible as isVisible,
+  parentKey,
 } from "../shared/order.ts";
-import { agentKey } from "../shared/state.ts";
+import { familyFor } from "../shared/cascade.ts";
+import { agentKey, type InputKind, type Lane } from "../shared/state.ts";
 function ref(id: string, hostId = "home") {
   return { id, hostId, key: agentKey({ id, hostId }), kind: "agent" as const };
 }
@@ -22,6 +24,27 @@ const child = {
   parentAgentId: "parent",
 };
 const parents = new Map([[child.parentAgent.key, workspace.key]]);
+function visible(
+  a: Parameters<typeof parentKey>[0],
+  spaces: Map<string, string>,
+  helpers: boolean,
+  input?: InputKind,
+) {
+  const parent = parentKey(a)!;
+  const key = "child";
+  const refs = new Map([
+    [key, ref(key)],
+    [parent, a.parentAgent ?? child.parentAgent],
+  ]);
+  const family = familyFor(
+    refs,
+    new Map([...spaces, [key, a.workspace.key]]),
+    new Map([[key, parent]]),
+  );
+  const lanes = new Map<string, Lane>([[parent, "inbox"]]);
+  if (!a.background) lanes.set(key, "inbox");
+  return isVisible(key, family, lanes, helpers, input, undefined);
+}
 test("only a live parent on the same host and workspace hides a child", () => {
   assert.equal(visible(child, parents, false), false);
   assert.equal(visible({ ...child, parentAgent: null }, parents, false), false);
@@ -37,7 +60,10 @@ test("same-workspace children surface for input, but background helpers stay hid
 });
 test("a child launched into a different workspace or on another host remains visible", () => {
   assert.ok(visible(child, new Map([[child.parentAgent.key, "another"]]), false));
-  assert.ok(visible({ ...child, parentAgent: ref("parent", "other") }, parents, false));
+  const remote = ref("parent", "other");
+  assert.ok(
+    visible({ ...child, parentAgent: remote }, new Map([[remote.key, workspace.key]]), false),
+  );
 });
 test("an archived or absent parent never hides its child", () => {
   assert.ok(visible(child, new Map(), false));
